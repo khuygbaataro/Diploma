@@ -1,5 +1,21 @@
 # Changes
 
+## 0.7.0 (2026-12-04)
+
+The plugin can read the text of a lecture file, the first step of the question generator. No AI,
+no database changes; nothing is stored.
+
+- New page "Lecture text" in the course menu, for teachers who can send reminders. It reads a PDF
+  or PowerPoint (.pptx) file from the File and Folder activities of the course that the teacher
+  can see, or pasted text, and shows the sections: one per slide (with the speaker notes) or per
+  PDF page, in order.
+- .pptx files are read with PHP's ZipArchive, in the order of the presentation. PDF files are read
+  with the bundled PdfParser 2.13.1 (LGPL-3.0). Cyrillic text comes out as written.
+- Old .ppt files, password-protected files, scanned PDFs without a text layer, damaged files and
+  files over the size limit give a clear reason instead of text.
+- New settings: "Lecture text: largest file (MB)", default 20, and "Lecture text: most
+  characters", default 60,000. Longer text is cut, with a notice.
+
 ## 0.6.0 (2026-11-23)
 
 A teacher can send one student a Moodle chat message through the assistant bot, after reading it

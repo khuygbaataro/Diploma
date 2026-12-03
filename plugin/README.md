@@ -31,6 +31,11 @@ plugin's web service functions. The technical name of the plugin is `local_darim
 - **Students who need attention** (0.4): a page in the course menu that lists the students with
   warning signs (never visited, away for days, missing assignments, skipped or weak quizzes), with
   the reasons. Read-only. Since 0.4.1 the bot can show the same list in the chat.
+- **Lecture text** (0.7): a page in the course menu that reads a lecture file (PDF or PowerPoint
+  .pptx) from the course's File and Folder activities, or pasted text, and shows it slide by slide
+  or page by page, with the speaker notes. Old .ppt files, password-protected files and scanned
+  PDFs without text get a clear reason. Nothing is saved. It is the first step of the question
+  generator to come.
 - **Reports for teachers** (0.3): three read-only web service functions for the bot. A linked
   teacher can get their courses and quizzes, the inactive students of a course, and the results of
   a quiz by topic. They send no messages and change nothing in Moodle. See
@@ -73,6 +78,8 @@ plugin's web service functions. The technical name of the plugin is `local_darim
   teachers show this code next to the student's name.
 - **Session timeout (minutes)** (0.3): default 30. Used to estimate the time a student spent in a
   course: the pause between two actions of a student counts only when it is shorter than this.
+- **Lecture text: largest file (MB)** (0.7): default 20. Larger lecture files are not read.
+- **Lecture text: most characters** (0.7): default 60,000. Longer lecture text is cut, with a notice.
 
 ## Who counts as a student
 
@@ -307,6 +314,13 @@ phpcs --standard=moodle-extra --extensions=php local/darimaa
 
 GitHub Actions runs the full Moodle plugin checks, with the `moodle-extra` coding standard, on every
 push that changes the plugin (`.github/workflows/plugin-ci.yml` in the repository root).
+
+## Third-party code
+
+PDF files are read with [PdfParser](https://github.com/smalot/pdfparser) 2.13.1 by Sebastien
+Malot, bundled in `lib/pdfparser` and listed in `thirdpartylibs.xml`. Its licence, LGPL-3.0, is
+compatible with this plugin's GPL-3.0-or-later. It is pure PHP and runs no external program. See
+`lib/pdfparser/readme_moodle.txt` for how to update it.
 
 ## Roadmap
 
