@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<libraries>
+  <library>
+    <location>lib/pdfparser</location>
+    <name>PdfParser</name>
+    <description>Reads the text of PDF files, for the lecture text of the question generator.</description>
+    <version>2.13.1</version>
+    <license>LGPL</license>
+    <licenseversion>3.0</licenseversion>
+    <repository>https://github.com/smalot/pdfparser</repository>
+    <copyrights>
+      <copyright>Sebastien Malot and contributors</copyright>
+    </copyrights>
+  </library>
+</libraries>

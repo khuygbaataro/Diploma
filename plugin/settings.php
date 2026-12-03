@@ -75,6 +75,22 @@ if ($hassiteconfig) {
         ));
 
         $settings->add(new admin_setting_configtext(
+            'local_darimaa/lecturemaxmb',
+            new lang_string('lecturemaxmb', 'local_darimaa'),
+            new lang_string('lecturemaxmb_desc', 'local_darimaa'),
+            \local_darimaa\local\lecture_text::DEFAULT_MAX_MB,
+            PARAM_INT
+        ));
+
+        $settings->add(new admin_setting_configtext(
+            'local_darimaa/lecturemaxchars',
+            new lang_string('lecturemaxchars', 'local_darimaa'),
+            new lang_string('lecturemaxchars_desc', 'local_darimaa'),
+            \local_darimaa\local\lecture_text::DEFAULT_MAX_CHARS,
+            PARAM_INT
+        ));
+
+        $settings->add(new admin_setting_configtext(
             'local_darimaa/sessiontimeout',
             new lang_string('sessiontimeout', 'local_darimaa'),
             new lang_string('sessiontimeout_desc', 'local_darimaa'),

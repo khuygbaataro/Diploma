@@ -23,7 +23,7 @@
  */
 
 /**
- * Adds the "Missing submissions" and "Students who need attention" links to the course navigation for teachers.
+ * Adds the teacher pages to the course navigation: missing submissions, students who need attention and lecture text.
  *
  * @param navigation_node $navigation The course navigation node.
  * @param stdClass $course The course.
@@ -53,6 +53,15 @@ function local_darimaa_extend_navigation_course($navigation, $course, $context):
             new \core\output\pix_icon('i/warning', '')
         );
     }
+
+    $navigation->add(
+        get_string('lecture', 'local_darimaa'),
+        new \core\url('/local/darimaa/lecture.php', ['id' => $course->id]),
+        navigation_node::TYPE_SETTING,
+        null,
+        'local_darimaa_lecture',
+        new \core\output\pix_icon('i/files', '')
+    );
 }
 
 /**
