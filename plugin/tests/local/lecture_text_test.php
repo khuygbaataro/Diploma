@@ -148,6 +148,34 @@ final class lecture_text_test extends \advanced_testcase {
     }
 
     /**
+     * Makes a two-page PDF that has only drawings, like a scanned lecture: no text layer at all.
+     *
+     * @return string The file content.
+     */
+    private function pdf_without_text(): string {
+        $drawing = "0.5 g\n20 20 100 60 re f\n";
+        $objects = [
+            '<< /Type /Catalog /Pages 2 0 R >>',
+            '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 5 0 R /Resources << >> >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 5 0 R /Resources << >> >>',
+            '<< /Length ' . strlen($drawing) . " >>\nstream\n" . $drawing . "endstream",
+        ];
+        $pdf = "%PDF-1.4\n";
+        $offsets = [];
+        foreach ($objects as $i => $object) {
+            $offsets[] = strlen($pdf);
+            $pdf .= ($i + 1) . " 0 obj\n" . $object . "\nendobj\n";
+        }
+        $xref = strlen($pdf);
+        $pdf .= "xref\n0 " . (count($objects) + 1) . "\n0000000000 65535 f \n";
+        foreach ($offsets as $offset) {
+            $pdf .= sprintf("%010d 00000 n \n", $offset);
+        }
+        return $pdf . "trailer\n<< /Size " . (count($objects) + 1) . " /Root 1 0 R >>\nstartxref\n$xref\n%EOF\n";
+    }
+
+    /**
      * A .pptx gives its slides in presentation order, with line breaks and speaker notes, in Cyrillic as written.
      */
     public function test_pptx_slides_in_order_with_notes(): void {
@@ -207,14 +235,15 @@ final class lecture_text_test extends \advanced_testcase {
     public function test_files_that_cannot_be_read_give_a_reason(): void {
         $this->resetAfterTest();
         $cases = [
-            lecture_text::REASON_NO_TEXT => $this->store('scanned.pdf', $this->pdf(['', ''])),
+            lecture_text::REASON_NO_TEXT => $this->store('scanned.pdf', $this->pdf_without_text()),
             lecture_text::REASON_OLD_FORMAT => $this->store('old.ppt', self::OLE . str_repeat("\0", 504)),
             lecture_text::REASON_PROTECTED => $this->store('secret.pptx', self::OLE . str_repeat("\0", 504)),
             lecture_text::REASON_UNSUPPORTED => $this->store('notes.docx', "PK\x03\x04" . str_repeat("\0", 100)),
         ];
         foreach ($cases as $reason => $file) {
             $result = lecture_text::from_file($file);
-            $this->assertSame($reason, $result['reason'], $file->get_filename());
+            $message = $file->get_filename() . ' ' . json_encode($result, JSON_UNESCAPED_UNICODE);
+            $this->assertSame($reason, $result['reason'], $message);
             $this->assertSame([], $result['sections']);
         }
         // A file whose content is not what its name says.
@@ -271,6 +300,8 @@ final class lecture_text_test extends \advanced_testcase {
      */
     public function test_course_files(): void {
         $this->resetAfterTest();
+        // Moodle's generators for File and Folder activities need a current user.
+        $this->setAdminUser();
         $generator = $this->getDataGenerator();
         $course = $generator->create_course();
         $other = $generator->create_course();

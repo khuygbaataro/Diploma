@@ -241,7 +241,7 @@ class lecture_text {
                 }
             }
         } catch (\Throwable $exception) {
-            // The library refuses encrypted files with "Secured pdf file are currently not supported."
+            // The library refuses encrypted files with the message that secured PDF files are not supported.
             return stripos($exception->getMessage(), 'secured pdf') !== false ? self::REASON_PROTECTED : self::REASON_UNREADABLE;
         }
         return $sections ?: self::REASON_NO_TEXT;
