@@ -56,11 +56,13 @@ class fake_ai_manager extends \core_ai\manager {
         $this->prompts[] = $action->get_configuration('prompttext');
         $reply = array_shift($this->replies);
         if ($reply === null) {
-            return new response_generate_text(
-                success: false,
-                errorcode: -1,
-                errormessage: 'No providers available to process the action.',
-            );
+            // Moodle's answer when no provider is set up. Moodle 5.1 and later also want an error name.
+            $args = ['success' => false, 'errorcode' => -1, 'errormessage' => 'No providers available to process the action.'];
+            $parameters = (new \ReflectionMethod(response_generate_text::class, '__construct'))->getParameters();
+            if (in_array('error', array_map(static fn(\ReflectionParameter $p): string => $p->getName(), $parameters), true)) {
+                $args['error'] = 'No providers available to process the action.';
+            }
+            return new response_generate_text(...$args);
         }
         $response = new response_generate_text(success: true);
         $response->set_response_data(['generatedcontent' => $reply]);
