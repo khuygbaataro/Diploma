@@ -18,6 +18,7 @@ namespace local_darimaa\local;
 
 use local_darimaa\task\generate_questions;
 use local_darimaa\tests\fake_ai_manager;
+use local_darimaa\tests\sample_questions;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 defined('MOODLE_INTERNAL') || die();
