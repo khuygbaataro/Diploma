@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-namespace local_darimaa	ests;
+namespace local_darimaa\tests;
 
 /**
  * An invented AI reply with one question of each type and their twins, in Mongolian.
@@ -30,7 +30,7 @@ class sample_questions {
      *
      * @return string
      */
-    public static function reply(): string {
+    public static function json(): string {
         $mc = static fn(string $question, string $right, array $wrong): array => [
             'type' => \local_darimaa\local\question_drafts::MULTICHOICE_ONE,
             'question' => $question,
@@ -82,6 +82,16 @@ class sample_questions {
             ['section' => 'Slide 1', 'excerpt' => 'Эс бол амьд биеийн хамгийн жижиг нэгж.']
                 + $short('Амьд биеийн хамгийн жижиг нэгж юу вэ?') + ['twin' => $short('Бие юунаас тогтдог вэ?')],
         ];
-        return "```json\n" . json_encode(['questions' => $questions], JSON_UNESCAPED_UNICODE) . "\n```";
+        return json_encode(['questions' => $questions], JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * The same reply wrapped in a Markdown code fence, as AI models often send it.
+     *
+     * @return string
+     */
+    public static function reply(): string {
+        $fence = str_repeat(chr(96), 3);
+        return $fence . "json\n" . self::json() . "\n" . $fence;
     }
 }

@@ -48,8 +48,12 @@ class draft_form extends \moodleform {
         $mform->addElement('hidden', 'draft', $draft->id);
         $mform->setType('draft', PARAM_INT);
 
-        $mform->addElement('static', 'qtypename', get_string('questions_type', 'local_darimaa'),
-            question_drafts::type_name($draft->qtype));
+        $mform->addElement(
+            'static',
+            'qtypename',
+            get_string('questions_type', 'local_darimaa'),
+            question_drafts::type_name($draft->qtype)
+        );
         $mform->addElement('textarea', 'questiontext', get_string('questions_question', 'local_darimaa'), [
             'rows' => 4,
             'cols' => 80,

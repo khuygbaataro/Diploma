@@ -235,7 +235,7 @@ final class question_generator_test extends \advanced_testcase {
      * A question whose twin is missing or of another type is left out; other questions stay.
      */
     public function test_parse_leaves_out_bad_questions(): void {
-        $data = json_decode(trim(sample_questions::reply(), "`json\n"), true);
+        $data = json_decode(sample_questions::json(), true);
         $data['questions'][0]['twin']['type'] = question_drafts::MATCH;
         unset($data['questions'][1]['twin']);
         $data['questions'][2]['pairs'] = [['left' => 'А', 'right' => 'Б']];

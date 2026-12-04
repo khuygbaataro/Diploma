@@ -88,8 +88,14 @@ class question_generator {
      * @return int The batch id.
      * @throws \core\exception\moodle_exception When the teacher may not, or a batch is already running.
      */
-    public static function queue(\stdClass $course, \stdClass $teacher, string $lecture, array $sections, int $count,
-            array $types): int {
+    public static function queue(
+        \stdClass $course,
+        \stdClass $teacher,
+        string $lecture,
+        array $sections,
+        int $count,
+        array $types
+    ): int {
         global $DB;
 
         $problem = self::check_ready($course, $teacher);
@@ -366,7 +372,7 @@ PROMPT;
         for ($try = 1; $try <= 2; $try++) {
             $response = $manager->process_action(new generate_text($context->id, (int) $teacher->id, $prompt));
             if (!$response->get_success()) {
-                // Code -1 is Moodle's "No providers available to process the action."
+                // Code -1 is Moodle's answer when no provider is available for the action.
                 $message = $response->get_errorcode() === -1
                     ? get_string('questions_noprovider', 'local_darimaa')
                     : get_string('questions_error_ai', 'local_darimaa', $response->get_errormessage());
