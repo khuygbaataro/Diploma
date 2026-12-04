@@ -1,5 +1,36 @@
 # Changes
 
+## 0.8.0 (2026-12-05)
+
+Moodle's AI drafts quiz questions from a lecture; the teacher reviews them, and only approved
+questions go into the course's question bank. Two new tables.
+
+- New page "Questions from a lecture" in the course menu, for teachers with the new capability
+  `local/darimaa:generatequestions` (editing teachers and managers by default) who may also add
+  questions to the question bank. The teacher picks a lecture (as on the Lecture text page), the
+  sections, the number of questions (default 10, at most 30) and the types: short answer, multiple
+  choice with one answer, multiple choice with several answers, matching.
+- The questions are drafted by an adhoc task, never in the web request, with Moodle's AI
+  (`core_ai`, generate_text): one call per group of sections, with a prompt that asks for strict
+  JSON in the language of the lecture. The reply is checked; an unusable reply is asked again once,
+  then the request fails with the reason. The prompt holds the lecture text only, never data about
+  students. A teacher has at most one request running at a time.
+- Every question gets a twin of the same type about the same lecture excerpt, for a second try.
+  Each draft keeps the excerpt, the slide or page, an explanation and feedback for each answer.
+- The AI usage policy must be accepted first (the page offers it, as Moodle's own AI features do).
+  Without an AI provider for generating text the teacher gets a clear message.
+- Review page: each question with its twin, its excerpt and explanations; edit every field,
+  approve or reject the pair, approve all. A pair is approved only when both pass the checks (for
+  example one correct answer for single choice, at least three pairs for matching).
+- Import puts approved pairs into the course's default question bank (since Moodle 5.0 a Question
+  bank activity of the course): a category per lecture, and inside it one small category per
+  question and its twin, so that a quiz with "Allow redo within an attempt" and a random question
+  from each small category offers the twin when a student tries again. Questions are saved through
+  the question types' own API. Multiple choice with several answers takes marks away for wrong
+  choices.
+- Privacy: the two new tables are declared, exported and deleted in the course context; the
+  links to the AI and question subsystems are declared.
+
 ## 0.7.0 (2026-12-04)
 
 The plugin can read the text of a lecture file, the first step of the question generator. No AI,

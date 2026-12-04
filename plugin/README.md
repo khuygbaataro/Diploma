@@ -36,6 +36,11 @@ plugin's web service functions. The technical name of the plugin is `local_darim
   or page by page, with the speaker notes. Old .ppt files, password-protected files and scanned
   PDFs without text get a clear reason. Nothing is saved. It is the first step of the question
   generator to come.
+- **Questions from a lecture** (0.8): Moodle's AI drafts quiz questions from a lecture of the course
+  (short answer, multiple choice with one or several answers, matching), each with a twin about the
+  same excerpt for a second try. The teacher edits, approves or rejects every question; only approved
+  ones go into the course's question bank, each question with its twin in a small category of its
+  own. See [Questions from a lecture](#questions-from-a-lecture).
 - **Reports for teachers** (0.3): three read-only web service functions for the bot. A linked
   teacher can get their courses and quizzes, the inactive students of a course, and the results of
   a quiz by topic. They send no messages and change nothing in Moodle. See
@@ -314,6 +319,26 @@ phpcs --standard=moodle-extra --extensions=php local/darimaa
 
 GitHub Actions runs the full Moodle plugin checks, with the `moodle-extra` coding standard, on every
 push that changes the plugin (`.github/workflows/plugin-ci.yml` in the repository root).
+
+## Questions from a lecture
+
+Needs Moodle's AI subsystem: a site administrator sets up a provider with the "Generate text"
+action in *Site administration > AI > AI providers* (for example OpenAI). The plugin never stores
+an API key and never calls an AI service itself; it uses `\core_ai\manager`. Each teacher accepts
+the AI usage policy once. Drafting runs in an adhoc task, so the site's cron must run.
+
+1. *More > Questions from a lecture*: choose a PDF or .pptx of the course, or paste text.
+2. Choose the sections, the number of questions and the types, and send the request.
+3. When the request is ready (usually a few minutes), open *Review the questions*: edit, approve or
+   reject each question together with its twin.
+4. *Put the approved questions in the question bank*. They go into the course's default question
+   bank, in a category "AI questions: lecture name", with one small category per question and its
+   twin.
+
+To give students a second try with the twin, make a quiz with the question behaviour "Interactive
+with multiple tries" or "Immediate feedback", tick *Allow redo within an attempt*, and add one
+random question from each small category. A student who answers wrongly sees the explanation and the
+lecture excerpt, and *Try another question like this one* gives the twin.
 
 ## Third-party code
 
