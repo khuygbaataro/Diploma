@@ -27,7 +27,8 @@ use core_privacy\local\request\writer;
 /**
  * Privacy provider for the Teacher & Student Assistant.
  *
- * The plugin stores which chat app account belongs to which user. Reminders are
+ * The plugin stores which chat app account belongs to which user, and the questions a
+ * teacher drafted from a lecture with Moodle's AI (in the course context). Reminders are
  * stored by the Moodle messaging system and the event log. The reports for teachers
  * store nothing: they read course and quiz data and send it to the bot.
  *
@@ -90,7 +91,33 @@ class provider implements
             'reports' => 'privacy:metadata:aiservice:reports',
         ], 'privacy:metadata:aiservice');
 
+        // Questions a teacher drafts from a lecture with Moodle's AI.
+        $collection->add_database_table('local_darimaa_qbatch', [
+            'courseid' => 'privacy:metadata:qbatch:courseid',
+            'userid' => 'privacy:metadata:qbatch:userid',
+            'lecture' => 'privacy:metadata:qbatch:lecture',
+            'sourcetext' => 'privacy:metadata:qbatch:sourcetext',
+            'numquestions' => 'privacy:metadata:qbatch:numquestions',
+            'qtypes' => 'privacy:metadata:qbatch:qtypes',
+            'status' => 'privacy:metadata:qbatch:status',
+            'error' => 'privacy:metadata:qbatch:error',
+            'timecreated' => 'privacy:metadata:qbatch:timecreated',
+            'timemodified' => 'privacy:metadata:qbatch:timemodified',
+        ], 'privacy:metadata:qbatch');
+        $collection->add_database_table('local_darimaa_qdraft', [
+            'questiontext' => 'privacy:metadata:qdraft:questiontext',
+            'answers' => 'privacy:metadata:qdraft:answers',
+            'explanation' => 'privacy:metadata:qdraft:explanation',
+            'excerpt' => 'privacy:metadata:qdraft:excerpt',
+            'sectionlabel' => 'privacy:metadata:qdraft:sectionlabel',
+            'status' => 'privacy:metadata:qdraft:status',
+            'timecreated' => 'privacy:metadata:qdraft:timecreated',
+            'timemodified' => 'privacy:metadata:qdraft:timemodified',
+        ], 'privacy:metadata:qdraft');
+
         $collection->add_subsystem_link('core_message', [], 'privacy:metadata:coremessage');
+        $collection->add_subsystem_link('core_ai', [], 'privacy:metadata:coreai');
+        $collection->add_subsystem_link('core_question', [], 'privacy:metadata:corequestion');
 
         return $collection;
     }
@@ -110,6 +137,13 @@ class provider implements
               WHERE l.userid = :userid",
             ['contextlevel' => CONTEXT_USER, 'userid' => $userid]
         );
+        $contextlist->add_from_sql(
+            "SELECT ctx.id
+               FROM {local_darimaa_qbatch} b
+               JOIN {context} ctx ON ctx.instanceid = b.courseid AND ctx.contextlevel = :contextlevel
+              WHERE b.userid = :userid",
+            ['contextlevel' => CONTEXT_COURSE, 'userid' => $userid]
+        );
         return $contextlist;
     }
 
@@ -120,6 +154,14 @@ class provider implements
      */
     public static function get_users_in_context(userlist $userlist): void {
         $context = $userlist->get_context();
+        if ($context instanceof \core\context\course) {
+            $userlist->add_from_sql(
+                'userid',
+                'SELECT userid FROM {local_darimaa_qbatch} WHERE courseid = :courseid',
+                ['courseid' => $context->instanceid]
+            );
+            return;
+        }
         if (!$context instanceof \core\context\user) {
             return;
         }
@@ -140,6 +182,10 @@ class provider implements
 
         $userid = (int) $contextlist->get_user()->id;
         foreach ($contextlist->get_contexts() as $context) {
+            if ($context instanceof \core\context\course) {
+                self::export_question_drafts($context, $userid);
+                continue;
+            }
             if (!$context instanceof \core\context\user || (int) $context->instanceid !== $userid) {
                 continue;
             }
@@ -173,6 +219,9 @@ class provider implements
         if ($context instanceof \core\context\user) {
             $DB->delete_records('local_darimaa_links', ['userid' => $context->instanceid]);
         }
+        if ($context instanceof \core\context\course) {
+            self::delete_batches('courseid = :courseid', ['courseid' => $context->instanceid]);
+        }
     }
 
     /**
@@ -188,6 +237,12 @@ class provider implements
             if ($context instanceof \core\context\user && (int) $context->instanceid === $userid) {
                 $DB->delete_records('local_darimaa_links', ['userid' => $userid]);
             }
+            if ($context instanceof \core\context\course) {
+                self::delete_batches(
+                    'courseid = :courseid AND userid = :userid',
+                    ['courseid' => $context->instanceid, 'userid' => $userid]
+                );
+            }
         }
     }
 
@@ -202,6 +257,66 @@ class provider implements
         $context = $userlist->get_context();
         if ($context instanceof \core\context\user && in_array((int) $context->instanceid, $userlist->get_userids())) {
             $DB->delete_records('local_darimaa_links', ['userid' => $context->instanceid]);
+        }
+        if ($context instanceof \core\context\course && $userlist->get_userids()) {
+            [$insql, $params] = $DB->get_in_or_equal($userlist->get_userids(), SQL_PARAMS_NAMED);
+            self::delete_batches("courseid = :courseid AND userid $insql", $params + ['courseid' => $context->instanceid]);
+        }
+    }
+
+    /**
+     * Exports the question drafts a teacher made in a course.
+     *
+     * @param \core\context\course $context The course context.
+     * @param int $userid The teacher.
+     */
+    private static function export_question_drafts(\core\context\course $context, int $userid): void {
+        global $DB;
+
+        $batches = $DB->get_records('local_darimaa_qbatch', ['courseid' => $context->instanceid, 'userid' => $userid], 'id');
+        foreach ($batches as $batch) {
+            $drafts = [];
+            foreach ($DB->get_records('local_darimaa_qdraft', ['batchid' => $batch->id], 'sortorder, id') as $draft) {
+                $drafts[] = (object) [
+                    'qtype' => $draft->qtype,
+                    'twin' => transform::yesno(!empty($draft->twinof)),
+                    'questiontext' => $draft->questiontext,
+                    'answers' => json_decode($draft->answers),
+                    'explanation' => (string) $draft->explanation,
+                    'excerpt' => (string) $draft->excerpt,
+                    'sectionlabel' => (string) $draft->sectionlabel,
+                    'status' => $draft->status,
+                    'timecreated' => transform::datetime($draft->timecreated),
+                ];
+            }
+            writer::with_context($context)->export_data(
+                [get_string('privacy:questiondrafts', 'local_darimaa'), $batch->id],
+                (object) [
+                    'lecture' => $batch->lecture,
+                    'numquestions' => $batch->numquestions,
+                    'qtypes' => $batch->qtypes,
+                    'status' => $batch->status,
+                    'error' => (string) $batch->error,
+                    'timecreated' => transform::datetime($batch->timecreated),
+                    'drafts' => $drafts,
+                ]
+            );
+        }
+    }
+
+    /**
+     * Deletes question batches and their drafts.
+     *
+     * @param string $where The batches to delete, SQL on local_darimaa_qbatch.
+     * @param array $params The parameters.
+     */
+    private static function delete_batches(string $where, array $params): void {
+        global $DB;
+
+        $batchids = $DB->get_fieldset_select('local_darimaa_qbatch', 'id', $where, $params);
+        if ($batchids) {
+            $DB->delete_records_list('local_darimaa_qdraft', 'batchid', $batchids);
+            $DB->delete_records_list('local_darimaa_qbatch', 'id', $batchids);
         }
     }
 }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/darimaa/db" VERSION="20261106" COMMENT="XMLDB file for Moodle local/darimaa"
+<XMLDB PATH="local/darimaa/db" VERSION="20261205" COMMENT="XMLDB file for Moodle local/darimaa"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
 >
@@ -24,6 +24,55 @@
         <INDEX NAME="channel-externalid" UNIQUE="false" FIELDS="channel, externalid"/>
         <INDEX NAME="code" UNIQUE="false" FIELDS="code"/>
       </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_darimaa_qbatch" COMMENT="A request of a teacher to draft questions from a lecture with Moodle's AI">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="The course"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="The teacher who asked"/>
+        <FIELD NAME="lecture" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="The lecture's name, for example its file name"/>
+        <FIELD NAME="sourcetext" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="The chosen sections of the lecture, as JSON: label, text and notes"/>
+        <FIELD NAME="numquestions" TYPE="int" LENGTH="3" NOTNULL="true" DEFAULT="10" SEQUENCE="false" COMMENT="How many questions to draft, each with a twin"/>
+        <FIELD NAME="qtypes" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="The question types to draft, separated by commas"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="queued" SEQUENCE="false" COMMENT="queued, running, ready or failed"/>
+        <FIELD NAME="error" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Why the drafting failed"/>
+        <FIELD NAME="categoryid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="The question category of the lecture, once questions are imported"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="courseid" TYPE="foreign" FIELDS="courseid" REFTABLE="course" REFFIELDS="id"/>
+        <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="categoryid" TYPE="foreign" FIELDS="categoryid" REFTABLE="question_categories" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="userid-status" UNIQUE="false" FIELDS="userid, status"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_darimaa_qdraft" COMMENT="A question drafted by Moodle's AI, waiting for the teacher's review">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="batchid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="The batch"/>
+        <FIELD NAME="twinof" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="For a twin question: the draft it is the twin of"/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The order of the question in the batch"/>
+        <FIELD NAME="qtype" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="shortanswer, multichoice_one, multichoice_many or match"/>
+        <FIELD NAME="questiontext" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="The question, plain text"/>
+        <FIELD NAME="answers" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="JSON: the answers with text, correct and feedback, or the pairs with left and right"/>
+        <FIELD NAME="explanation" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Why the correct answer is right, shown after answering"/>
+        <FIELD NAME="excerpt" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="The lecture text the question comes from"/>
+        <FIELD NAME="sectionlabel" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="The slide or page the excerpt is on"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="draft" SEQUENCE="false" COMMENT="draft, approved, rejected or imported"/>
+        <FIELD NAME="questionid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="The question in the question bank, after import"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="batchid" TYPE="foreign" FIELDS="batchid" REFTABLE="local_darimaa_qbatch" REFFIELDS="id"/>
+        <KEY NAME="twinof" TYPE="foreign" FIELDS="twinof" REFTABLE="local_darimaa_qdraft" REFFIELDS="id"/>
+        <KEY NAME="questionid" TYPE="foreign" FIELDS="questionid" REFTABLE="question" REFFIELDS="id"/>
+      </KEYS>
     </TABLE>
   </TABLES>
 </XMLDB>

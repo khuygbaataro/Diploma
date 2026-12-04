@@ -62,6 +62,17 @@ function local_darimaa_extend_navigation_course($navigation, $course, $context):
         'local_darimaa_lecture',
         new \core\output\pix_icon('i/files', '')
     );
+
+    if (has_capability('local/darimaa:generatequestions', $context)) {
+        $navigation->add(
+            get_string('questions', 'local_darimaa'),
+            new \core\url('/local/darimaa/questions.php', ['id' => $course->id]),
+            navigation_node::TYPE_SETTING,
+            null,
+            'local_darimaa_questions',
+            new \core\output\pix_icon('i/questions', '')
+        );
+    }
 }
 
 /**

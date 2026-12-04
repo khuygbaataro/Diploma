@@ -67,9 +67,23 @@ final class provider_test extends provider_testcase {
             $items[$item->get_name()] = $item;
         }
         $this->assertEqualsCanonicalizing(
-            ['local_darimaa_links', 'bot', 'chatapps', 'aiservice', 'core_message'],
+            [
+                'local_darimaa_links', 'local_darimaa_qbatch', 'local_darimaa_qdraft', 'bot', 'chatapps', 'aiservice',
+                'core_message', 'core_ai', 'core_question',
+            ],
             array_keys($items)
         );
+
+        // The question tables: every column except the ids and the links between records.
+        $notdeclared = [
+            'local_darimaa_qbatch' => ['id', 'categoryid'],
+            'local_darimaa_qdraft' => ['id', 'batchid', 'twinof', 'sortorder', 'qtype', 'questionid'],
+        ];
+        foreach ($notdeclared as $table => $left) {
+            $this->assertInstanceOf(database_table::class, $items[$table]);
+            $columns = array_diff(array_keys($DB->get_columns($table)), $left);
+            $this->assertEqualsCanonicalizing($columns, array_keys($items[$table]->get_privacy_fields()), $table);
+        }
 
         // Every column of the link table except the record id.
         $this->assertInstanceOf(database_table::class, $items['local_darimaa_links']);
@@ -180,5 +194,69 @@ final class provider_test extends provider_testcase {
         $othercontext = \core\context\user::instance($other->id);
         provider::delete_data_for_all_users_in_context($othercontext);
         $this->assertFalse($DB->record_exists('local_darimaa_links', ['userid' => $other->id]));
+    }
+
+    /**
+     * A teacher's question drafts are found, exported and deleted in the course context.
+     */
+    public function test_question_drafts(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $teacher = $generator->create_and_enrol($course, 'editingteacher');
+        $other = $generator->create_and_enrol($course, 'editingteacher');
+        $context = \core\context\course::instance($course->id);
+
+        $batch = function (\stdClass $user) use ($DB, $course): int {
+            $batchid = $DB->insert_record('local_darimaa_qbatch', (object) [
+                'courseid' => $course->id,
+                'userid' => $user->id,
+                'lecture' => 'Лекц 3',
+                'sourcetext' => '[]',
+                'numquestions' => 1,
+                'qtypes' => 'shortanswer',
+                'status' => 'ready',
+                'timecreated' => time(),
+                'timemodified' => time(),
+            ]);
+            $DB->insert_record('local_darimaa_qdraft', (object) [
+                'batchid' => $batchid,
+                'qtype' => 'shortanswer',
+                'questiontext' => 'Эс гэж юу вэ?',
+                'answers' => '[{"text":"Нэгж","correct":true,"feedback":""}]',
+                'status' => 'draft',
+                'timecreated' => time(),
+                'timemodified' => time(),
+            ]);
+            return $batchid;
+        };
+        $mine = $batch($teacher);
+        $batch($other);
+
+        $contexts = provider::get_contexts_for_userid($teacher->id)->get_contextids();
+        $this->assertContains((string) $context->id, array_map('strval', $contexts));
+        $userlist = new userlist($context, 'local_darimaa');
+        provider::get_users_in_context($userlist);
+        $this->assertEqualsCanonicalizing([$teacher->id, $other->id], $userlist->get_userids());
+
+        $approved = new approved_contextlist($teacher, 'local_darimaa', [$context->id]);
+        provider::export_user_data($approved);
+        $data = writer::with_context($context)->get_data([get_string('privacy:questiondrafts', 'local_darimaa'), $mine]);
+        $this->assertSame('Лекц 3', $data->lecture);
+        $this->assertSame('Эс гэж юу вэ?', $data->drafts[0]->questiontext);
+
+        provider::delete_data_for_user($approved);
+        $this->assertFalse($DB->record_exists('local_darimaa_qbatch', ['userid' => $teacher->id]));
+        $this->assertSame(1, $DB->count_records('local_darimaa_qdraft'));
+
+        provider::delete_data_for_users(new approved_userlist($context, 'local_darimaa', [$other->id]));
+        $this->assertSame(0, $DB->count_records('local_darimaa_qbatch'));
+        $this->assertSame(0, $DB->count_records('local_darimaa_qdraft'));
+
+        $batch($teacher);
+        provider::delete_data_for_all_users_in_context($context);
+        $this->assertSame(0, $DB->count_records('local_darimaa_qbatch'));
+        $this->assertSame(0, $DB->count_records('local_darimaa_qdraft'));
     }
 }

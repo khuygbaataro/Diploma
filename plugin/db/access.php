@@ -36,6 +36,17 @@ $capabilities = [
         ],
     ],
 
+    // Drafting questions from a lecture with Moodle's AI. Importing them also needs the right to
+    // add questions to the course's question bank.
+    'local/darimaa:generatequestions' => [
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_COURSE,
+        'archetypes' => [
+            'editingteacher' => CAP_ALLOW,
+            'manager' => CAP_ALLOW,
+        ],
+    ],
+
     // Only for the service account of the assistant bot. No role gets it by default:
     // it can read the deadlines of linked users and send reminders in their name.
     'local/darimaa:botaccess' => [
