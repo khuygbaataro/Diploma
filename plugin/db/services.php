@@ -97,6 +97,18 @@ $functions = [
         'type' => 'write',
         'capabilities' => 'local/darimaa:botaccess',
     ],
+    'local_darimaa_preview_enrolment' => [
+        'classname' => \local_darimaa\external\preview_enrolment::class,
+        'description' => 'Shows a linked teacher who of a list of student codes would be enrolled in a course.',
+        'type' => 'read',
+        'capabilities' => 'local/darimaa:botaccess',
+    ],
+    'local_darimaa_enrol_students' => [
+        'classname' => \local_darimaa\external\enrol_students::class,
+        'description' => 'Enrols the students of a list of codes into a course after the linked teacher confirmed the preview.',
+        'type' => 'write',
+        'capabilities' => 'local/darimaa:botaccess',
+    ],
 ];
 
 $services = [
@@ -115,6 +127,8 @@ $services = [
             'local_darimaa_get_attention',
             'local_darimaa_find_students',
             'local_darimaa_send_message',
+            'local_darimaa_preview_enrolment',
+            'local_darimaa_enrol_students',
         ],
         'requiredcapability' => 'local/darimaa:botaccess',
         'restrictedusers' => 0,
