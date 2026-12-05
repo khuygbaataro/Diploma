@@ -41,6 +41,10 @@ plugin's web service functions. The technical name of the plugin is `local_darim
   same excerpt for a second try. The teacher edits, approves or rejects every question; only approved
   ones go into the course's question bank, each question with its twin in a small category of its
   own. See [Questions from a lecture](#questions-from-a-lecture).
+- **Enrol students by code** (0.10): a page in the course menu, and the bot's «Оюутан нэмэх», to
+  enrol many existing students at once from a list of student codes copied from Excel. The teacher
+  sees who would be enrolled and confirms first; no account is created. See
+  [Enrol students by code](#enrol-students-by-code).
 - **Reports for teachers** (0.3): three read-only web service functions for the bot. A linked
   teacher can get their courses and quizzes, the inactive students of a course, and the results of
   a quiz by topic. They send no messages and change nothing in Moodle. See
@@ -117,7 +121,7 @@ the bot's settings. Running it again reuses what exists; `--newtoken` replaces t
 
 ## Web service functions
 
-The service "Darimaa bot" (`local_darimaa_bot`) has twelve functions. All of them need the bot's
+The service "Darimaa bot" (`local_darimaa_bot`) has fourteen functions. All of them need the bot's
 token and the capability `local/darimaa:botaccess`, and all take `channel` (for example
 `messenger`) and `externalid` (the account id the chat app gave the user). Permissions are always
 checked for the Moodle user linked to that chat account, never for the bot's own account. When
@@ -137,6 +141,8 @@ the chat account is not linked, the reply has `linked: false` and no data.
 | `local_darimaa_get_attention` | read | (0.4.1) Students who need attention, with the reasons |
 | `local_darimaa_find_students` | read | (0.6) A teacher's students whose name or code contains a text |
 | `local_darimaa_send_message` | write | (0.6) A Moodle chat message from the teacher to one student, after the teacher confirms in the chat |
+| `local_darimaa_preview_enrolment` | read | (0.10) Who of a list of student codes would be enrolled in a course |
+| `local_darimaa_enrol_students` | write | (0.10) Enrols them after the teacher confirmed the preview, only if the number is unchanged |
 
 The examples below use placeholders: put your own site address in place of `moodle.example.com`,
 the bot's token in place of `BOT-TOKEN`, and a linked teacher's chat account id in place of
@@ -305,6 +311,11 @@ When the site turns on the bot's AI helper, the bot sends an AI service (for exa
 question and the report numbers it needs, with labels such as S1 in place of students: never
 their names, codes or email addresses.
 
+To enrol students by code (0.10), a connected teacher sends the bot a list of student codes. The
+bot gets back the codes sorted by whether they can be enrolled, and the full names of the students
+who can be enrolled, and shows the teacher up to 15 of the names. It keeps the list in memory only
+until the teacher confirms or cancels, for at most 30 minutes.
+
 Reminders are delivered by the Moodle messaging system, which keeps its own records.
 
 ## Development
@@ -343,6 +354,32 @@ A student who answers wrongly sees the explanation and the lecture excerpt, and 
 question like this one* gives the twin. Teachers can also make their own quiz: question behaviour
 "Immediate feedback" or "Interactive with multiple tries", *Allow redo within an attempt*, and one
 random question from each small category.
+
+## Enrol students by code
+
+For students who already have an account. Teachers need the right to enrol with manual enrolment
+(`enrol/manual:enrol`) and to assign the student role in the course, as editing teachers have by
+default. The course needs an active manual enrolment method.
+
+1. *More > Enrol students by code*: paste the codes, for example a column copied from Excel, and
+   choose a group if you like.
+2. *Preview* sorts every code: to enrol, already enrolled, enrolment suspended or ended (left as it
+   is), not found, account suspended or "No login" (not enrolled), more than one account (not
+   enrolled), repeated.
+3. *Enrol N students* enrols only the students to enrol, as students with manual enrolment. If the
+   list gives another number than the preview, for example because somebody enrolled one of them
+   meanwhile, nobody is enrolled and the new preview is shown.
+
+In the bot: «Оюутан нэмэх», pick the course, paste the codes (in one message or several), check the
+preview and tap «Тийм, элсүүл».
+
+```bash
+curl -s https://moodle.example.com/webservice/rest/server.php \
+  -d wstoken=BOT-TOKEN -d moodlewsrestformat=json \
+  -d wsfunction=local_darimaa_preview_enrolment \
+  -d channel=telegram -d externalid=CHAT-ACCOUNT-ID -d courseid=12 \
+  --data-urlencode $'codes=sw26b001\nsw26b002'
+```
 
 ## Third-party code
 

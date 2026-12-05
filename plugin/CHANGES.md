@@ -1,5 +1,29 @@
 # Changes
 
+## 0.10.0 (2026-12-07)
+
+Teachers enrol many existing students into their course at once from a list of student codes, on a
+Moodle page or in the chat. The teacher always sees a preview and confirms it first.
+
+- New page "Enrol students by code" in the course *More* menu, for users who may enrol with manual
+  enrolment and assign the student role in the course. The teacher pastes codes (new lines, commas,
+  spaces or tabs, as copied from Excel; at most 500), may choose a group, and sees every code sorted
+  into: to enrol, already enrolled, enrolment suspended or ended, not found, account suspended or
+  "No login", more than one account, repeated in the list.
+- Only the students to enrol are enrolled, after the list is matched again on confirm, through the
+  manual enrolment plugin with the student role, and added to the chosen group. When the number
+  changed since the preview, or the course has no active manual enrolment, nobody is enrolled. No
+  account is created, and existing enrolments, other enrolment methods and roles are left alone.
+- Codes are matched without regard to capital letters against the student code field of the
+  plugin settings, with one query for the accounts and one for their enrolments.
+- Moodle's enrolment events fire for each student, and the new event `students_enrolled` logs the
+  teacher and the number.
+- Two new web service functions in the "Darimaa bot" service: `local_darimaa_preview_enrolment`
+  (the categories, with full names only for the students to enrol) and
+  `local_darimaa_enrol_students` (enrols only when the number still equals `expected`, otherwise
+  returns `changed`). Permissions are checked for the linked teacher as on the page.
+- Privacy: the preview data sent to the bot and the chat app is declared.
+
 ## 0.9.0 (2026-12-06)
 
 The plugin makes a quiz from a lecture's imported questions, set up for a second try with the twin.
