@@ -72,6 +72,7 @@ $string['draft_error_shortanswer'] = 'A short answer question needs at least one
 $string['draft_error_type'] = 'Unknown question type.';
 $string['duedate'] = 'Due date';
 $string['duedateis'] = 'Due date: {$a}';
+$string['enrol_toomany'] = 'The list has more than {$a} codes. Paste at most {$a} codes at a time.';
 $string['eventreminderssent'] = 'Reminders sent';
 $string['lecture'] = 'Lecture text';
 $string['lecture_intro'] = 'Choose a PDF or PowerPoint (.pptx) file from the File and Folder activities of this course, or paste the lecture text. The text is read into slides or pages, so that questions can be made from it later. Files up to {$a->mb} MB and the first {$a->chars} characters are read. Nothing is saved.';
