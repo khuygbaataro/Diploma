@@ -335,10 +335,14 @@ the AI usage policy once. Drafting runs in an adhoc task, so the site's cron mus
    bank, in a category "AI questions: lecture name", with one small category per question and its
    twin.
 
-To give students a second try with the twin, make a quiz with the question behaviour "Interactive
-with multiple tries" or "Immediate feedback", tick *Allow redo within an attempt*, and add one
-random question from each small category. A student who answers wrongly sees the explanation and the
-lecture excerpt, and *Try another question like this one* gives the twin.
+5. *Make a quiz with the N questions* (0.9) adds a hidden quiz to the chosen section: one random
+   question from each small category, one per page, with immediate feedback and *Allow redo within
+   an attempt*. Check it, then show it to the students.
+
+A student who answers wrongly sees the explanation and the lecture excerpt, and *Try another
+question like this one* gives the twin. Teachers can also make their own quiz: question behaviour
+"Immediate feedback" or "Interactive with multiple tries", *Allow redo within an attempt*, and one
+random question from each small category.
 
 ## Third-party code
 

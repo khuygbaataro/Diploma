@@ -1,5 +1,19 @@
 # Changes
 
+## 0.9.0 (2026-12-06)
+
+The plugin makes a quiz from a lecture's imported questions, set up for a second try with the twin.
+
+- On the review page, "Make a quiz with the N questions" adds a quiz to the chosen course section:
+  one random question from each small category (a question and its twin), one per page, with
+  immediate feedback and "Allow redo within an attempt". A student who answers wrongly sees the
+  feedback, the explanation and the lecture excerpt; "Try another question like this one" then
+  gives the twin, the question of the category not used yet.
+- The quiz is hidden from students until the teacher shows it. The teacher needs the right to add
+  quizzes and to use the questions of the question bank.
+- Teachers can still make their own quiz with the same small categories.
+- New field local_darimaa_qbatch.quizcmid keeps the quiz made from a batch.
+
 ## 0.8.0 (2026-12-05)
 
 Moodle's AI drafts quiz questions from a lecture; the teacher reviews them, and only approved
