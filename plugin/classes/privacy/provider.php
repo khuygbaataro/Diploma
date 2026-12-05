@@ -71,6 +71,7 @@ class provider implements
             'courseactivity' => 'privacy:metadata:bot:courseactivity',
             'quizmarks' => 'privacy:metadata:bot:quizmarks',
             'studentid' => 'privacy:metadata:bot:studentid',
+            'enrolpreview' => 'privacy:metadata:bot:enrolpreview',
         ], 'privacy:metadata:bot');
 
         // What the bot passes on to the chat app when it answers.
@@ -83,6 +84,7 @@ class provider implements
             'fullname' => 'privacy:metadata:chatapps:fullname',
             'courseactivity' => 'privacy:metadata:chatapps:courseactivity',
             'quizmarks' => 'privacy:metadata:chatapps:quizmarks',
+            'enrolpreview' => 'privacy:metadata:chatapps:enrolpreview',
         ], 'privacy:metadata:chatapps');
 
         // What the bot sends an AI service when the site turns its AI helper on.

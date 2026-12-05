@@ -24,12 +24,14 @@ use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
 use core_privacy\tests\provider_testcase;
+use local_darimaa\external\enrol_students;
 use local_darimaa\external\find_students;
 use local_darimaa\external\get_attention;
 use local_darimaa\external\get_inactive_students;
 use local_darimaa\external\get_quiz_topic_results;
 use local_darimaa\external\get_user;
 use local_darimaa\external\link_account;
+use local_darimaa\external\preview_enrolment;
 use local_darimaa\local\link_manager;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -93,7 +95,7 @@ final class provider_test extends provider_testcase {
         // What the web service functions give to the bot's server, and what the bot passes on to the chat app.
         $this->assertInstanceOf(external_location::class, $items['bot']);
         $botfields = array_keys($items['bot']->get_privacy_fields());
-        $teacherreports = ['courses', 'studentcode', 'fullname', 'courseactivity', 'quizmarks'];
+        $teacherreports = ['courses', 'studentcode', 'fullname', 'courseactivity', 'quizmarks', 'enrolpreview'];
         $this->assertEqualsCanonicalizing(
             array_merge(['firstname', 'timezone', 'isteacher', 'deadlines', 'missing', 'studentid'], $teacherreports),
             $botfields
@@ -131,6 +133,18 @@ final class provider_test extends provider_testcase {
         $searchfields = array_keys(find_students::execute_returns()->keys['students']->content->keys);
         $this->assertEqualsCanonicalizing(['userid', 'code', 'fullname', 'courseid', 'coursename'], $searchfields);
         $this->assertNotContains('studentid', $chatfields);
+
+        // The enrolment preview gives codes, and full names only of the students who can be enrolled;
+        // enrolling returns numbers only.
+        $categories = preview_enrolment::execute_returns()->keys['categories']->keys;
+        $this->assertSame(['code', 'fullname'], array_keys($categories['toenrol']->content->keys));
+        foreach (['enrolled', 'suspended', 'notfound', 'nologin', 'multiple', 'repeated'] as $category) {
+            $this->assertInstanceOf(\core_external\external_value::class, $categories[$category]->content, $category);
+        }
+        $this->assertEqualsCanonicalizing(
+            ['linked', 'changed', 'enrolled', 'toenrol', 'coursename'],
+            array_keys(enrol_students::execute_returns()->keys)
+        );
 
         // The AI service gets the question and report numbers, never names or codes.
         $this->assertInstanceOf(external_location::class, $items['aiservice']);
