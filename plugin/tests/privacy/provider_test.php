@@ -76,7 +76,7 @@ final class provider_test extends provider_testcase {
 
         // The question tables: every column except the ids and the links between records.
         $notdeclared = [
-            'local_darimaa_qbatch' => ['id', 'categoryid'],
+            'local_darimaa_qbatch' => ['id', 'categoryid', 'quizcmid'],
             'local_darimaa_qdraft' => ['id', 'batchid', 'twinof', 'sortorder', 'qtype', 'questionid'],
         ];
         foreach ($notdeclared as $table => $left) {

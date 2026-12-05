@@ -32,6 +32,7 @@ use local_darimaa\local\question_drafts;
 use local_darimaa\local\question_generator;
 use local_darimaa\local\question_importer;
 use local_darimaa\local\question_review;
+use local_darimaa\local\quiz_builder;
 
 require(__DIR__ . '/../../config.php');
 
@@ -67,6 +68,15 @@ if ($action !== '') {
         [$approved, $skipped] = question_review::approve_all($batch);
         $message = get_string('questions_approvedall', 'local_darimaa', (object) ['approved' => $approved, 'skipped' => $skipped]);
         redirect($url, $message, null, $skipped ? notification::NOTIFY_WARNING : notification::NOTIFY_SUCCESS);
+    }
+    if ($action === 'createquiz') {
+        $cmid = quiz_builder::create($batch, optional_param('section', 0, PARAM_INT));
+        redirect(
+            new \core\url('/mod/quiz/edit.php', ['cmid' => $cmid]),
+            get_string('quiz_created', 'local_darimaa'),
+            null,
+            notification::NOTIFY_SUCCESS
+        );
     }
     if ($action === 'import') {
         $imported = question_importer::import($batch);
@@ -124,6 +134,43 @@ if ($batch->categoryid) {
     );
 }
 echo html_writer::div($buttons, 'mb-3');
+
+// A quiz from the imported questions, set up for a second try with the twin.
+$pairs = count(quiz_builder::get_pair_categories($batch));
+if ($pairs) {
+    $quiz = '';
+    if ($batch->quizcmid && ($cm = get_coursemodule_from_id('quiz', $batch->quizcmid, $course->id))) {
+        $quiz = html_writer::div(
+            get_string('quiz_made', 'local_darimaa') . ' ' .
+            html_writer::link(new \core\url('/mod/quiz/view.php', ['id' => $cm->id]), format_string($cm->name)),
+            'mb-2'
+        );
+    }
+    $sections = [];
+    foreach (get_fast_modinfo($course)->get_section_info_all() as $section) {
+        $sections[$section->section] = get_section_name($course, $section);
+    }
+    $form = html_writer::start_tag('form', ['method' => 'post', 'action' => $url->out(false), 'class' => 'd-flex gap-2']);
+    $form .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
+    $form .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'createquiz']);
+    $form .= html_writer::label(get_string('section'), 'local-darimaa-section', true, ['class' => 'visually-hidden']);
+    $form .= html_writer::select($sections, 'section', 0, false, [
+        'id' => 'local-darimaa-section',
+        'class' => 'form-select w-auto',
+    ]);
+    $form .= html_writer::empty_tag('input', [
+        'type' => 'submit',
+        'class' => 'btn btn-secondary',
+        'value' => get_string('quiz_create', 'local_darimaa', $pairs),
+    ]);
+    $form .= html_writer::end_tag('form');
+    echo html_writer::div(
+        $OUTPUT->heading(get_string('quiz_heading', 'local_darimaa'), 4)
+            . html_writer::tag('p', get_string('quiz_help', 'local_darimaa'))
+            . $quiz . $form,
+        'border rounded p-3 mb-3 bg-light'
+    );
+}
 
 $number = 0;
 foreach ($drafts as $draft) {

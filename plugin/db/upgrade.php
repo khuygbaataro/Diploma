@@ -111,5 +111,18 @@ function xmldb_local_darimaa_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120500, 'local', 'darimaa');
     }
 
+    if ($oldversion < 2026120600) {
+        // The quiz made from the imported questions of a batch.
+        $table = new xmldb_table('local_darimaa_qbatch');
+        $field = new xmldb_field('quizcmid', XMLDB_TYPE_INTEGER, '10', null, null, null, null, 'categoryid');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $key = new xmldb_key('quizcmid', XMLDB_KEY_FOREIGN, ['quizcmid'], 'course_modules', ['id']);
+        $dbman->add_key($table, $key);
+
+        upgrade_plugin_savepoint(true, 2026120600, 'local', 'darimaa');
+    }
+
     return true;
 }
