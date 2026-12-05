@@ -209,6 +209,49 @@ def test_moodle_refusals_and_an_old_plugin_end_the_list():
     assert messenger.last().text == texts.PLUGIN_TOO_OLD
 
 
+def test_a_teacher_with_many_courses_pages_through_them():
+    bot, moodle, messenger, _ = school()
+    moodle.courses[9] = [course(100 + number, f"Хичээл {number}", students=number) for number in range(1, 24)]
+
+    say(bot, TEACHER, texts.MENU_ENROL, "k1")
+    reply = messenger.last()
+    assert reply.text.splitlines()[0] == "Таны хичээлүүд (1–10, нийт 23):"
+    assert texts.COURSE_MORE.format(count=13) in reply.text
+    payloads = [payload for _, payload in reply.quick_replies]
+    assert payloads[:10] == [f"ENROL_COURSE:{100 + number}" for number in range(1, 11)]
+    assert payloads[10:] == ["COURSES:ENROL:1", "CANCEL"]
+
+    tap(bot, TEACHER, "COURSES:ENROL:1", "k2")
+    reply = messenger.last()
+    assert reply.text.splitlines()[:2] == ["Таны хичээлүүд (11–20, нийт 23):", "11. Хичээл 11 (11 оюутан)"]
+    titles = [title for title, _ in reply.quick_replies]
+    assert titles[0] == "11. Хичээл 11"
+    assert titles[10:] == [texts.COURSE_PREV, texts.COURSE_NEXT, texts.NO]
+    # Messenger shows at most 13 quick replies.
+    assert len(reply.quick_replies) == 13
+
+    tap(bot, TEACHER, "COURSES:ENROL:2", "k3")
+    reply = messenger.last()
+    assert reply.text.splitlines()[0] == "Таны хичээлүүд (21–23, нийт 23):"
+    assert "Дараах" not in reply.text
+    assert [payload for _, payload in reply.quick_replies] == [
+        "ENROL_COURSE:121", "ENROL_COURSE:122", "ENROL_COURSE:123", "COURSES:ENROL:1", "CANCEL"]
+
+    # A course on the last page can be chosen, and a page past the end shows the last one.
+    tap(bot, TEACHER, "ENROL_COURSE:123", "k4")
+    assert messenger.last().text == texts.ENROL_ASK.format(course="Хичээл 23")
+    tap(bot, TEACHER, "COURSES:ATTENTION:9", "k5")
+    assert messenger.last().quick_replies[0] == ("21. Хичээл 21", "ATTENTION_COURSE:121")
+
+    # Ten courses or fewer need no pages, and students get no course list.
+    moodle.courses[9] = moodle.courses[9][:10]
+    say(bot, TEACHER, texts.MENU_ENROL, "k6")
+    assert messenger.last().text.splitlines()[0] == texts.COURSE_PICK_HEADER
+    assert "COURSES:ENROL:1" not in [payload for _, payload in messenger.last().quick_replies]
+    tap(bot, STUDENT, "COURSES:ENROL:1", "k7")
+    assert "Хичээл" not in messenger.last().text
+
+
 def test_words_and_codes():
     assert intent("оюутан нэмэх") == "ENROL"
     assert intent("Elsuuleh") == "ENROL"

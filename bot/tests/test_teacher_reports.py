@@ -370,8 +370,10 @@ def test_long_course_list_shows_ten_courses(setup):
     reply = messenger.last()
     assert "10. Хичээл 10 (0 оюутан)" in reply.text
     assert "Хичээл 11" not in reply.text
-    assert "…бас 2 хичээл байна." in reply.text
-    assert len(reply.quick_replies) == 11
+    assert texts.COURSE_MORE.format(count=2) in reply.text
+    # Ten courses, the next page and cancel.
+    assert len(reply.quick_replies) == 12
+    assert reply.quick_replies[10] == (texts.COURSE_NEXT, "COURSES:QUIZ:1")
 
 
 def test_student_who_taps_a_report_gets_their_own_plan(setup):
@@ -493,14 +495,14 @@ def test_quick_reply_titles_fit_in_twenty_characters(setup):
 # Release.
 
 
-def test_release_is_0_8_0_and_the_readme_names_what_is_new():
+def test_release_is_0_8_1_and_the_readme_names_what_is_new():
     from pathlib import Path
 
     import darimaa_bot
 
-    assert darimaa_bot.__version__ == "0.8.0"
+    assert darimaa_bot.__version__ == "0.8.1"
     readme = (Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8")
-    for needed in ("0.8.0", "local_darimaa_enrol_students", texts.MENU_ENROL, texts.YES_ENROL, "0.10.0", "0.7.0", "local_darimaa_send_message", "server_update.sh", "0.6.0", "OPENAI_API_KEY", "OPENAI_MODEL", "AI_QUESTIONS_PER_HOUR", "0.5.0", "TELEGRAM_BOT_TOKEN", "TELEGRAM_SECRET", "darimaa_bot.setup_telegram",
+    for needed in ("0.8.1", texts.COURSE_NEXT, "0.10.1", "0.8.0", "local_darimaa_enrol_students", texts.MENU_ENROL, texts.YES_ENROL, "0.10.0", "0.7.0", "local_darimaa_send_message", "server_update.sh", "0.6.0", "OPENAI_API_KEY", "OPENAI_MODEL", "AI_QUESTIONS_PER_HOUR", "0.5.0", "TELEGRAM_BOT_TOKEN", "TELEGRAM_SECRET", "darimaa_bot.setup_telegram",
                    "/darimaa-bot/telegram/webhook", "0.4.0", "WEAK_TOPIC_BELOW", "EXAM_POINTS", texts.MENU_ATTENTION, texts.MENU_INACTIVE,
                    texts.MENU_QUIZ, "local_darimaa_get_attention", "local_darimaa_get_inactive_students",
                    "local_darimaa_get_quiz_topic_results"):

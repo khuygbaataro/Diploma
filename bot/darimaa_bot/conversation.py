@@ -248,6 +248,13 @@ class Bot:
             if not user.get("isteacher"):
                 return await self.plan(sender, user)
             return await self.choose_course(sender, user, name)
+        if name == "COURSES":
+            # Another page of the course list: "COURSES:<report>:<page>".
+            report, _, page = argument.partition(":")
+            if report in COURSE_STEPS and page.isdigit():
+                if not user.get("isteacher"):
+                    return await self.plan(sender, user)
+                return await self.choose_course(sender, user, report, int(page))
         if name == "ATTENTION_COURSE" and argument.isdigit():
             return await self.attention(sender, user, int(argument))
         if name == "INACTIVE_COURSE" and argument.isdigit():
@@ -418,8 +425,11 @@ class Bot:
             return [Reply(texts.SEND_NONE, menu=self.menu(user))]
         return [Reply(texts.SEND_DONE.format(sent=result["sent"]), menu=self.menu(user))]
 
-    async def choose_course(self, sender: str, user: dict[str, Any], report: str) -> list[Reply]:
-        """Asks a teacher which course a report is about. With one course there is nothing to ask."""
+    async def choose_course(self, sender: str, user: dict[str, Any], report: str, page: int = 0) -> list[Reply]:
+        """Asks a teacher which course a report is about. With one course there is nothing to ask.
+
+        The courses come ten at a time, with buttons to the next and the previous ten.
+        """
         courses = (await self.moodle.get_courses(sender)).get("courses", [])
         if not courses:
             return [Reply(texts.COURSES_NONE, menu=self.menu(user))]
@@ -433,14 +443,26 @@ class Bot:
                 return await self.enrol_ask(sender, user, courseid, courses)
             return await self.choose_quiz(sender, user, courseid)
 
-        lines = [texts.COURSE_PICK_HEADER]
+        total = len(courses)
+        pages = (total + MAX_CHOICES - 1) // MAX_CHOICES
+        page = min(page, pages - 1)
+        first = page * MAX_CHOICES
+        shown = courses[first:first + MAX_CHOICES]
+        if pages == 1:
+            lines = [texts.COURSE_PICK_HEADER]
+        else:
+            lines = [texts.COURSE_PICK_PAGE.format(first=first + 1, last=first + len(shown), total=total)]
         choices: list[tuple[str, str]] = []
-        for number, course in enumerate(courses[:MAX_CHOICES], start=1):
+        for number, course in enumerate(shown, start=first + 1):
             lines.append(texts.COURSE_PICK_LINE.format(n=number, name=course["fullname"], students=course["students"]))
             choices.append((f"{number}. {course['fullname']}", f"{COURSE_STEPS[report]}:{course['id']}"))
-        if len(courses) > MAX_CHOICES:
-            lines.append(texts.COURSE_MORE.format(count=len(courses) - MAX_CHOICES))
+        if page + 1 < pages:
+            lines.append(texts.COURSE_MORE.format(count=total - first - len(shown)))
         lines += ["", texts.COURSE_PICK_ENROL if report == "ENROL" else texts.COURSE_PICK]
+        if page > 0:
+            choices.append((texts.COURSE_PREV, f"COURSES:{report}:{page - 1}"))
+        if page + 1 < pages:
+            choices.append((texts.COURSE_NEXT, f"COURSES:{report}:{page + 1}"))
         return [Reply("\n".join(lines), choices + [(texts.NO, "CANCEL")])]
 
     def enrolment(self, sender: str) -> Enrolment | None:
