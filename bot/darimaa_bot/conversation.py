@@ -6,6 +6,7 @@ import logging
 import re
 import secrets
 import time
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Callable
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -30,13 +31,23 @@ INACTIVE_DAYS = 7
 ATTENTION_DAYS = 7
 AI_MIN_WORDS = 5  # with the assistant on, messages this long go to it before the keyword rules
 DRAFT_TTL = 1800  # seconds a message draft waits for the teacher's confirmation
+ENROL_TTL = 1800  # seconds a list of student codes waits for more codes or the teacher's confirmation
+MAX_NOT_FOUND = 30  # codes not found that the preview lists
+CODE_SEPARATORS = re.compile(r"[\s,;]+")
+CANCEL_WORDS = {"болих", "болиулах", "цуцлах", "bolih", "boli", "cancel", "stop"}
 
 # The teacher reports start with a course. Each one continues with this payload plus the course id.
-COURSE_STEPS = {"ATTENTION": "ATTENTION_COURSE", "INACTIVE": "INACTIVE_COURSE", "QUIZ": "QUIZ_COURSE"}
+COURSE_STEPS = {
+    "ATTENTION": "ATTENTION_COURSE",
+    "INACTIVE": "INACTIVE_COURSE",
+    "QUIZ": "QUIZ_COURSE",
+    "ENROL": "ENROL_COURSE",
+}
 
 # Checked in this order. Short words must match as whole words, longer ones anywhere.
 KEYWORDS: list[tuple[str, list[str]]] = [
     ("UNLINK", ["салгах", "салга", "salgah", "unlink"]),
+    ("ENROL", ["элсүүлэх", "элсүүл", "оюутан нэмэх", "elsuuleh", "elsuul", "oyutan nemeh", "enrol"]),
     ("OVERDUE", ["хоцорсон", "хоцорч", "хэтэрсэн", "hotsorson", "hocorson", "overdue"]),
     ("MISSING", ["илгээгээгүй", "сануулга", "ilgeegeegui", "sanuulga", "missing"]),
     # The teacher reports come before PLAN, so that «Сорилын хугацаа» asks about a quiz.
@@ -63,6 +74,9 @@ ERROR_TEXTS = {
     "chatnotpossible": texts.MSG_CHAT_OFF,
     "messagerefused": texts.MSG_REFUSED,
     "messagelength": texts.MSG_LENGTH,
+    # Enrolling students by code (plugin 0.10.0).
+    "enrol_toomany": texts.ENROL_TOO_MANY,
+    "enrol_nomanual": texts.ENROL_NO_MANUAL,
 }
 
 
@@ -100,6 +114,23 @@ def intent(text: str) -> str:
     return ""
 
 
+@dataclass
+class Enrolment:
+    """A teacher's list of student codes for one course, waiting for more codes or for «Тийм, элсүүл»."""
+
+    courseid: int
+    course: str
+    expires: float
+    codes: list[str] = field(default_factory=list)
+    expected: int = -1  # the number of students to enrol in the last preview
+    token: str = ""  # names the last preview, so an old «Тийм, элсүүл» does nothing
+
+
+def split_codes(text: str) -> list[str]:
+    """Student codes in what the teacher pasted: new lines, commas, spaces and tabs separate them."""
+    return [code for code in CODE_SEPARATORS.split(text or "") if code]
+
+
 class Bot:
     """Answers one chat event at a time, in one chat app."""
 
@@ -126,6 +157,7 @@ class Bot:
         self.handled = TTLSet(ttl=3600)
         self.code_attempts = RateLimiter(limit=5, window=3600)
         self.recent_sends = TTLSet(ttl=600)
+        self.enrolments: dict[str, Enrolment] = {}  # sender -> the list being enrolled
 
     async def handle(self, event: Incoming) -> None:
         """Answers an event, unless it was already answered (Meta can deliver an event twice)."""
@@ -153,8 +185,11 @@ class Bot:
 
     async def respond(self, event: Incoming) -> list[Reply]:
         sender = event.sender_id
+        enrolment = self.enrolment(sender)
+        # While a teacher pastes student codes, a code that looks like a link code is a student code.
+        pasting = enrolment is not None and event.kind == "text"
 
-        code = event.ref.strip() or (extract_code(event.text) if event.kind == "text" else "")
+        code = event.ref.strip() or (extract_code(event.text) if event.kind == "text" and not pasting else "")
         if code:
             return await self.link(sender, code)
 
@@ -168,6 +203,20 @@ class Bot:
         # A tap on a key of the Telegram menu arrives as its title.
         if event.kind == "text" and not event.payload:
             event.payload = self.menu_action(user, event.text)
+
+        if enrolment is not None:
+            if pasting and not event.payload:
+                if event.text.strip().lower() in CANCEL_WORDS:
+                    self.enrolments.pop(sender, None)
+                    return [Reply(texts.CANCELLED, menu=self.menu(user))]
+                return await self.enrol_codes(sender, user, event.text)
+            if not event.payload.startswith("ENROL_YES:"):
+                # The teacher went on to something else.
+                self.enrolments.pop(sender, None)
+
+        # «Оюутан нэмэх» in a sentence, as in "Биологи хичээлд шинэ оюутнууд элсүүлэх гэсэн юм", is not a question.
+        if event.kind == "text" and not event.payload and intent(event.text) == "ENROL":
+            event.payload = "ENROL"
 
         # A full sentence is a question for the assistant, even when it has a word the rules know:
         # "Who is most behind in Biology?" is not the teacher's own overdue work.
@@ -207,6 +256,10 @@ class Bot:
             return await self.choose_quiz(sender, user, int(argument))
         if name == "QUIZ_SHOW" and argument.isdigit():
             return await self.quiz_results(sender, user, int(argument))
+        if name == "ENROL_COURSE" and argument.isdigit():
+            return await self.enrol_ask(sender, user, int(argument))
+        if name == "ENROL_YES" and argument:
+            return await self.enrol_confirm(sender, user, argument)
         if name == "MSG" and argument:
             return await self.send_draft(sender, user, argument)
         if name == "UNLINK":
@@ -376,6 +429,8 @@ class Bot:
                 return await self.attention(sender, user, courseid)
             if report == "INACTIVE":
                 return await self.inactive(sender, user, courseid)
+            if report == "ENROL":
+                return await self.enrol_ask(sender, user, courseid, courses)
             return await self.choose_quiz(sender, user, courseid)
 
         lines = [texts.COURSE_PICK_HEADER]
@@ -385,8 +440,101 @@ class Bot:
             choices.append((f"{number}. {course['fullname']}", f"{COURSE_STEPS[report]}:{course['id']}"))
         if len(courses) > MAX_CHOICES:
             lines.append(texts.COURSE_MORE.format(count=len(courses) - MAX_CHOICES))
-        lines += ["", texts.COURSE_PICK]
+        lines += ["", texts.COURSE_PICK_ENROL if report == "ENROL" else texts.COURSE_PICK]
         return [Reply("\n".join(lines), choices + [(texts.NO, "CANCEL")])]
+
+    def enrolment(self, sender: str) -> Enrolment | None:
+        """The list of student codes the sender is enrolling, unless it is too old."""
+        enrolment = self.enrolments.get(sender)
+        if enrolment and enrolment.expires <= self.clock():
+            del self.enrolments[sender]
+            return None
+        return enrolment
+
+    async def enrol_ask(self, sender: str, user: dict[str, Any], courseid: int,
+                        courses: list[dict[str, Any]] | None = None) -> list[Reply]:
+        """Starts a list of student codes for a course, and asks for the codes."""
+        if not user.get("isteacher"):
+            return [Reply(texts.NO_PERMISSION, menu=self.menu(user))]
+        if courses is None:
+            courses = (await self.moodle.get_courses(sender)).get("courses", [])
+        course = next((row for row in courses if int(row["id"]) == courseid), None)
+        if not course:
+            return [Reply(texts.COURSE_GONE, menu=self.menu(user))]
+        self.enrolments[sender] = Enrolment(courseid, str(course["fullname"]), self.clock() + ENROL_TTL)
+        return [Reply(texts.ENROL_ASK.format(course=course["fullname"]), buttons=[(texts.NO, "CANCEL")])]
+
+    async def enrol_codes(self, sender: str, user: dict[str, Any], text: str) -> list[Reply]:
+        """Adds the pasted codes to the list and shows who would be enrolled. Nobody is enrolled yet."""
+        enrolment = self.enrolments[sender]
+        codes = enrolment.codes + split_codes(text)
+        if not codes:
+            return [Reply(texts.ENROL_ASK.format(course=enrolment.course), buttons=[(texts.NO, "CANCEL")])]
+        if len(codes) > texts.ENROL_MAX:
+            return [Reply(texts.ENROL_TOO_MANY, buttons=[(texts.NO, "CANCEL")])]
+        enrolment.codes = codes
+        enrolment.expires = self.clock() + ENROL_TTL
+        return await self.enrol_preview(sender, enrolment)
+
+    async def enrol_preview(self, sender: str, enrolment: Enrolment, notice: str = "") -> list[Reply]:
+        try:
+            data = await self.moodle.preview_enrolment(sender, enrolment.courseid, "\n".join(enrolment.codes))
+        except MoodleError:
+            # An old plugin, no right or no manual enrolment: the list cannot go on.
+            self.enrolments.pop(sender, None)
+            raise
+        if not data.get("linked"):
+            self.enrolments.pop(sender, None)
+            return [Reply(texts.ERROR)]
+
+        categories = data.get("categories", {})
+        toenrol = categories.get("toenrol", [])
+        lines = [notice] if notice else []
+        lines.append(texts.ENROL_HEADER.format(course=data.get("coursename") or enrolment.course,
+                                               total=len(enrolment.codes)))
+        lines.append(texts.ENROL_TOENROL.format(count=len(toenrol)))
+        lines += [texts.ENROL_LINE.format(code=row["code"], name=row["fullname"]) for row in toenrol[:MAX_STUDENTS]]
+        if len(toenrol) > MAX_STUDENTS:
+            lines.append(texts.ENROL_MORE.format(count=len(toenrol) - MAX_STUDENTS))
+        for key, template in (("enrolled", texts.ENROL_ENROLLED), ("suspended", texts.ENROL_SUSPENDED),
+                              ("repeated", texts.ENROL_REPEATED)):
+            if categories.get(key):
+                lines.append(template.format(count=len(categories[key])))
+        for key, template in (("notfound", texts.ENROL_NOTFOUND), ("nologin", texts.ENROL_NOLOGIN),
+                              ("multiple", texts.ENROL_MULTIPLE)):
+            codes = categories.get(key) or []
+            if codes:
+                shown = ", ".join(codes[:MAX_NOT_FOUND]) + (" …" if len(codes) > MAX_NOT_FOUND else "")
+                lines.append(template.format(count=len(codes), codes=shown))
+        lines += ["", texts.ENROL_ADD_MORE]
+
+        enrolment.expected = len(toenrol)
+        enrolment.token = secrets.token_hex(4)
+        if not toenrol:
+            lines.append(texts.ENROL_NOTHING)
+            return [Reply("\n".join(lines), buttons=[(texts.NO, "CANCEL")])]
+        lines.append(texts.ENROL_CONFIRM.format(count=len(toenrol)))
+        return [Reply("\n".join(lines), buttons=[(texts.YES_ENROL, f"ENROL_YES:{enrolment.token}"), (texts.NO, "CANCEL")])]
+
+    async def enrol_confirm(self, sender: str, user: dict[str, Any], token: str) -> list[Reply]:
+        """Enrols the list the teacher has just confirmed. A second tap finds nothing to enrol."""
+        if not user.get("isteacher"):
+            return [Reply(texts.NO_PERMISSION, menu=self.menu(user))]
+        enrolment = self.enrolment(sender)
+        if not enrolment or enrolment.token != token or enrolment.expected <= 0:
+            return [Reply(texts.ENROL_GONE, menu=self.menu(user))]
+        # Taken out before the call, so that a double tap cannot enrol twice.
+        del self.enrolments[sender]
+        result = await self.moodle.enrol_students(sender, enrolment.courseid, "\n".join(enrolment.codes),
+                                                  enrolment.expected)
+        if not result.get("linked"):
+            return [Reply(texts.ERROR)]
+        if result.get("changed"):
+            # Somebody changed the course meanwhile: show the list again, nobody is enrolled.
+            self.enrolments[sender] = enrolment
+            return await self.enrol_preview(sender, enrolment, texts.ENROL_CHANGED)
+        course = result.get("coursename") or enrolment.course
+        return [Reply(texts.ENROL_DONE.format(count=result.get("enrolled", 0), course=course), menu=self.menu(user))]
 
     async def attention(self, sender: str, user: dict[str, Any], courseid: int) -> list[Reply]:
         """Shows a teacher the students of one course who need attention, and why. Nothing is sent to them."""
@@ -560,6 +708,7 @@ class Bot:
         if user.get("isteacher"):
             return [
                 (texts.MENU_ATTENTION, "ATTENTION"),
+                (texts.MENU_ENROL, "ENROL"),
                 (texts.MENU_MISSING, "MISSING"),
                 (texts.MENU_QUIZ, "QUIZ"),
                 (texts.MENU_PLAN, "PLAN"),

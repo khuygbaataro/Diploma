@@ -454,6 +454,7 @@ def test_teachers_get_the_reports_in_menu_and_help(setup):
     reply = messenger.last()
     assert reply.menu == [
         ("Анхаарах оюутан", "ATTENTION"),
+        ("Оюутан нэмэх", "ENROL"),
         ("Сануулга илгээх", "MISSING"),
         ("Сорилын дүн", "QUIZ"),
         ("Миний ажил", "PLAN"),

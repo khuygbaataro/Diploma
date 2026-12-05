@@ -35,6 +35,10 @@ class FakeMoodle:
         # Students a teacher can find and write to (plugin 0.6.0), by teacher id; messages sent.
         self.roster: dict[int, list[dict[str, Any]]] = {}
         self.messages: list[tuple[int, int, int, str]] = []
+        # Accounts by student code in small letters (plugin 0.10.0): fullname, and the courses they are in.
+        self.accounts: dict[str, dict[str, Any]] = {}
+        self.enrolled: list[tuple[int, int, list[str]]] = []  # (teacher, course, codes)
+        self.manual_off: set[int] = set()
 
     async def get_user(self, externalid: str) -> dict[str, Any]:
         self.calls.append("get_user")
@@ -129,6 +133,52 @@ class FakeMoodle:
             raise MoodleError("notyourstudent", "This student is not one of the students you can see in this course.")
         self.messages.append((teacher, courseid, userid, message))
         return {"linked": True, "sent": True}
+
+    def _sort_codes(self, courseid: int, codes: str) -> dict[str, Any]:
+        categories: dict[str, list[Any]] = {key: [] for key in
+                                            ("toenrol", "enrolled", "suspended", "notfound", "nologin", "multiple", "repeated")}
+        seen: set[str] = set()
+        for code in [c for c in codes.replace(",", " ").split() if c]:
+            key = code.lower()
+            if key in seen:
+                categories["repeated"].append(code)
+                continue
+            seen.add(key)
+            account = self.accounts.get(key)
+            if account is None:
+                categories["notfound"].append(code)
+            elif courseid in account.get("courses", []):
+                categories["enrolled"].append(code)
+            elif account.get("nologin"):
+                categories["nologin"].append(code)
+            else:
+                categories["toenrol"].append({"code": code, "fullname": account["fullname"]})
+        return categories
+
+    def _check_enrol(self, externalid: str, courseid: int) -> tuple[int, str]:
+        teacher = self.links.get(externalid)
+        names = {row["id"]: row["fullname"] for row in self.courses.get(teacher, [])}
+        if not self.users.get(teacher, {}).get("isteacher") or courseid not in names:
+            raise MoodleError("nopermissions", "Sorry, but you do not currently have permissions to do that")
+        if courseid in self.manual_off:
+            raise MoodleError("enrol_nomanual", "This course has no active manual enrolment method.")
+        return teacher, names[courseid]
+
+    async def preview_enrolment(self, externalid: str, courseid: int, codes: str) -> dict[str, Any]:
+        self.calls.append("preview_enrolment")
+        teacher, name = self._check_enrol(externalid, courseid)
+        return {"linked": True, "coursename": name, "categories": self._sort_codes(courseid, codes)}
+
+    async def enrol_students(self, externalid: str, courseid: int, codes: str, expected: int) -> dict[str, Any]:
+        self.calls.append("enrol_students")
+        teacher, name = self._check_enrol(externalid, courseid)
+        toenrol = self._sort_codes(courseid, codes)["toenrol"]
+        if len(toenrol) != expected:
+            return {"linked": True, "changed": True, "enrolled": 0, "toenrol": len(toenrol), "coursename": name}
+        for row in toenrol:
+            self.accounts[row["code"].lower()].setdefault("courses", []).append(courseid)
+        self.enrolled.append((teacher, courseid, [row["code"] for row in toenrol]))
+        return {"linked": True, "changed": False, "enrolled": len(toenrol), "toenrol": len(toenrol), "coursename": name}
 
 
 def course(courseid: int, fullname: str, students: int = 0, quizzes: list[dict[str, Any]] | None = None) -> dict[str, Any]:

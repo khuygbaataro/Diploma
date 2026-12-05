@@ -124,3 +124,26 @@ class MoodleClient:
             userid=userid,
             message=message,
         )
+
+    # The two functions below need plugin 0.10.0 or later.
+
+    async def preview_enrolment(self, externalid: str, courseid: int, codes: str) -> dict[str, Any]:
+        """Who of a list of student codes would be enrolled in the course. Nothing changes."""
+        return await self.call(
+            "local_darimaa_preview_enrolment",
+            channel=self.channel,
+            externalid=externalid,
+            courseid=courseid,
+            codes=codes,
+        )
+
+    async def enrol_students(self, externalid: str, courseid: int, codes: str, expected: int) -> dict[str, Any]:
+        """Enrols the students of the list, only after the teacher confirmed the preview of `expected` students."""
+        return await self.call(
+            "local_darimaa_enrol_students",
+            channel=self.channel,
+            externalid=externalid,
+            courseid=courseid,
+            codes=codes,
+            expected=expected,
+        )
