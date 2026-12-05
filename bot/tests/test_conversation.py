@@ -67,7 +67,7 @@ def test_unlinked_user_gets_link_instructions_then_links_with_code(setup):
     run(bot.handle(text("psid-a", "ab23-cd45", "k2")))
     assert moodle.links == {"psid-a": 7}
     assert "Боллоо, Anu!" in messenger.texts()[-2]
-    assert [p for _, p in messenger.last().quick_replies] == ["PLAN", "OVERDUE", "HELP"]
+    assert [p for _, p in messenger.last().menu] == ["PLAN", "OVERDUE", "HELP"]
 
 
 def test_wrong_code_and_rate_limit(setup):
@@ -223,7 +223,7 @@ def test_unexpected_errors_are_logged_and_the_user_gets_an_answer(setup, caplog)
 
     # The bot keeps answering afterwards.
     run(bot.handle(tap("psid-a", "HELP", "k2")))
-    assert messenger.last().text.startswith("Би ингэж тусалж чадна")
+    assert messenger.last().text.startswith("Доорх цэснээс сонгоорой")
 
 
 def test_logs_show_a_short_hash_instead_of_the_messenger_id(setup, caplog):

@@ -155,8 +155,10 @@ def test_the_teacher_reads_the_draft_and_sends_it_once(caplog):
     with caplog.at_level(logging.DEBUG):
         ask(bot, TEACHER, "k1")
 
-    answer_reply, draft_reply = messenger.sent[-2][1], messenger.sent[-1][1]
-    assert answer_reply.text.startswith("Бэлдлээ.")
+    # One message: the draft with its buttons. The assistant's own words would only repeat it.
+    assert len(messenger.sent) == 1
+    draft_reply = messenger.sent[-1][1]
+    assert "Бэлдлээ." not in draft_reply.text
     assert draft_reply.text == texts.MSG_CONFIRM.format(student="sw26b022 Khatnaa Khatanbold", course="D.CS101",
                                                         text="Сайн байна уу! Хичээлдээ суугаарай.")
     (yes, yes_payload), (no, no_payload) = draft_reply.buttons

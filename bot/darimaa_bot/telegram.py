@@ -101,16 +101,24 @@ class TelegramClient:
         return data.get("result")
 
     async def send(self, recipient_id: str, reply: Reply) -> None:
+        markup: dict[str, Any] = {}
         if reply.buttons:
-            rows = [[self._button(title, payload) for title, payload in reply.buttons[:3]]]
-        else:
-            rows = [[self._button(title, payload) for title, payload in reply.quick_replies[i:i + 2]]
-                    for i in range(0, len(reply.quick_replies), 2)]
+            markup = {"inline_keyboard": [[self._button(title, payload) for title, payload in reply.buttons[:3]]]}
+        elif reply.quick_replies:
+            markup = {"inline_keyboard": [[self._button(title, payload) for title, payload in reply.quick_replies[i:i + 2]]
+                                          for i in range(0, len(reply.quick_replies), 2)]}
+        elif reply.menu:
+            # A tap on a menu key sends its title as a message; the bot knows the titles.
+            markup = {
+                "keyboard": [[{"text": title} for title, _ in reply.menu[i:i + 2]] for i in range(0, len(reply.menu), 2)],
+                "resize_keyboard": True,
+                "is_persistent": True,
+            }
         pieces = split_text(reply.text, TEXT_LIMIT)
         for index, piece in enumerate(pieces):
             body: dict[str, Any] = {"chat_id": recipient_id, "text": piece}
-            if rows and index == len(pieces) - 1:
-                body["reply_markup"] = {"inline_keyboard": rows}
+            if markup and index == len(pieces) - 1:
+                body["reply_markup"] = markup
             await self.call("sendMessage", body)
 
     async def typing(self, recipient_id: str) -> None:

@@ -178,6 +178,7 @@ class FakeAssistant:
     def __init__(self, answer: str = "S1-д анхаараарай.", error: Exception | None = None, allow: bool = True) -> None:
         self.questions: list[str] = []
         self.reply, self.error, self.allowed = answer, error, allow
+        self.used_data = False
 
     def allow(self, sender: str) -> bool:
         return self.allowed
@@ -186,7 +187,7 @@ class FakeAssistant:
         self.questions.append(question)
         if self.error:
             raise self.error
-        return Answer(self.reply)
+        return Answer(self.reply, used_data=self.used_data)
 
 
 def bot_with(assistant: FakeAssistant):
@@ -205,8 +206,9 @@ def test_free_questions_go_to_the_assistant_and_the_rules_keep_their_words():
     # A full sentence goes to the assistant, even with a word the rules know ("хоцорч").
     asyncio.run(bot.handle(text(TEACHER, "Биологи дээр хэн хамгийн их хоцорч байна?", "k1")))
     reply = messenger.last()
-    assert reply.text == f"Саруулд анхаараарай.\n\n{texts.AI_NOTE}"
-    assert reply.quick_replies == bot.menu({"isteacher": True})
+    # No Moodle data was read, so there is no note.
+    assert reply.text == "Саруулд анхаараарай."
+    assert reply.menu == bot.menu({"isteacher": True})
 
     # Short phrases the rules know, and taps, never reach the assistant.
     asyncio.run(bot.handle(text(TEACHER, "анхаарах оюутан", "k2")))
@@ -265,3 +267,24 @@ def test_app_starts_the_assistant_and_keeps_the_key_out_of_the_log(caplog):
         pass
     assert "(Telegram), AI: gpt-6.2-sol" in caplog.text
     assert API_KEY not in caplog.text
+
+
+def test_the_note_goes_only_under_answers_built_on_moodle_data():
+    assistant = FakeAssistant("Биологид 2 оюутан хоцорч байна.")
+    assistant.used_data = True
+    bot, _, messenger = bot_with(assistant)
+
+    asyncio.run(bot.handle(text(TEACHER, "Биологи дээр хэдэн оюутан хоцорч байна вэ?", "k1")))
+    assert messenger.last().text == f"Биологид 2 оюутан хоцорч байна.\n\n{texts.AI_NOTE}"
+    assert len(messenger.sent) == 1
+
+
+def test_a_tap_on_the_menu_never_reaches_the_assistant():
+    assistant = FakeAssistant()
+    bot, _, messenger = bot_with(assistant)
+
+    # Telegram sends the title of a menu key as text.
+    asyncio.run(bot.handle(text(TEACHER, f" {texts.MENU_ATTENTION} ", "k1")))
+    asyncio.run(bot.handle(text(TEACHER, texts.MENU_HELP, "k2")))
+    assert assistant.questions == []
+    assert messenger.last().text.startswith("Доорх цэснээс сонгоорой")

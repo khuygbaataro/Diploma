@@ -44,8 +44,8 @@ KEYWORDS: list[tuple[str, list[str]]] = [
     ("INACTIVE", ["идэвхгүй", "идэвхигүй", "idevhgui", "idewhgui", "inactive"]),
     ("QUIZ", ["сорил", "сул сэдэв", "soril", "sul sedev", "quiz"]),
     ("PLAN", [
-        "7 хоног", "долоо хоног", "төлөвлөгөө", "хугацаа", "даалгавар", "юу хийх", "хийх ажил",
-        "7 honog", "doloo honog", "tolovlogoo", "hugatsaa", "daalgavar", "yu hiih", "deadline", "plan",
+        "7 хоног", "долоо хоног", "төлөвлөгөө", "хугацаа", "даалгавар", "юу хийх", "хийх ажил", "миний ажил",
+        "7 honog", "doloo honog", "tolovlogoo", "hugatsaa", "daalgavar", "yu hiih", "minii ajil", "deadline", "plan",
     ]),
     ("HELP", [
         "тусламж", "туслаач", "цэс", "сайн уу", "сайн байна", "sain uu", "sain baina", "sain bn",
@@ -163,7 +163,11 @@ class Bot:
             return [Reply(texts.not_linked(user.get("linkurl", ""), self.app_name))]
 
         if event.kind == "other":
-            return [Reply(texts.NON_TEXT, self.menu(user))]
+            return [Reply(texts.NON_TEXT, menu=self.menu(user))]
+
+        # A tap on a key of the Telegram menu arrives as its title.
+        if event.kind == "text" and not event.payload:
+            event.payload = self.menu_action(user, event.text)
 
         # A full sentence is a question for the assistant, even when it has a word the rules know:
         # "Who is most behind in Biology?" is not the teacher's own overdue work.
@@ -175,9 +179,9 @@ class Bot:
 
         if name == "GET_STARTED":
             return [Reply(f"{texts.GREETING.format(firstname=user.get('firstname', ''))}\n\n{self.help_text(user)}",
-                          self.menu(user))]
+                          menu=self.menu(user))]
         if name == "HELP":
-            return [Reply(self.help_text(user), self.menu(user))]
+            return [Reply(self.help_text(user), menu=self.menu(user))]
         if name == "PLAN":
             return await self.plan(sender, user)
         if name == "OVERDUE":
@@ -211,16 +215,16 @@ class Bot:
             await self.moodle.unlink_account(sender)
             return [Reply(texts.UNLINK_DONE)]
         if name == "CANCEL":
-            return [Reply(texts.CANCELLED, self.menu(user))]
+            return [Reply(texts.CANCELLED, menu=self.menu(user))]
         if self.ai and event.kind == "text" and not event.payload:
             return await self.ask_ai(sender, user, event.text)
-        return [Reply(texts.UNKNOWN, self.menu(user))]
+        return [Reply(texts.UNKNOWN, menu=self.menu(user))]
 
     async def ask_ai(self, sender: str, user: dict[str, Any], question: str) -> list[Reply]:
         """Answers a free question with the AI assistant. It only reads; nothing is sent to students."""
         assert self.ai is not None
         if not self.ai.allow(sender):
-            return [Reply(texts.AI_TOO_MANY, self.menu(user))]
+            return [Reply(texts.AI_TOO_MANY, menu=self.menu(user))]
         typing = getattr(self.messenger, "typing", None)
         if typing:
             await typing(sender)
@@ -229,13 +233,19 @@ class Bot:
                                           self.clock())
         except (AIError, httpx.HTTPError) as error:
             log.warning("The AI assistant could not answer account %s: %s", account_ref(sender), error)
-            return [Reply(texts.AI_ERROR, self.menu(user))]
-        replies = [Reply(f"{answer.text}\n\n{texts.AI_NOTE}", self.menu(user))]
-        for draft in answer.drafts if user.get("isteacher") else []:
-            draftid = self.keep_draft(sender, draft)
-            text = texts.MSG_CONFIRM.format(student=draft.student, course=draft.course, text=draft.text)
-            replies.append(Reply(text, buttons=[(texts.YES_SEND, f"MSG:{draftid}"), (texts.NO, "CANCEL")]))
-        return replies
+            return [Reply(texts.AI_ERROR, menu=self.menu(user))]
+        drafts = answer.drafts if user.get("isteacher") else []
+        if drafts:
+            # The draft speaks for itself: one message per draft, with its buttons.
+            replies = []
+            for draft in drafts:
+                draftid = self.keep_draft(sender, draft)
+                text = texts.MSG_CONFIRM.format(student=draft.student, course=draft.course, text=draft.text)
+                replies.append(Reply(text, buttons=[(texts.YES_SEND, f"MSG:{draftid}"), (texts.NO, "CANCEL")]))
+            return replies
+        # The note goes only under answers built on Moodle data, where a wrong number would matter.
+        text = f"{answer.text}\n\n{texts.AI_NOTE}" if answer.used_data else answer.text
+        return [Reply(text, menu=self.menu(user))]
 
     def keep_draft(self, sender: str, draft: Draft) -> str:
         now = self.clock()
@@ -247,16 +257,16 @@ class Bot:
     async def send_draft(self, sender: str, user: dict[str, Any], draftid: str) -> list[Reply]:
         """Sends a message the teacher has just confirmed. A second tap finds nothing to send."""
         if not user.get("isteacher"):
-            return [Reply(texts.NO_PERMISSION, self.menu(user))]
+            return [Reply(texts.NO_PERMISSION, menu=self.menu(user))]
         kept = self.drafts.get(draftid)
         if not kept or kept[0] != sender or kept[2] <= self.clock():
-            return [Reply(texts.MSG_GONE, self.menu(user))]
+            return [Reply(texts.MSG_GONE, menu=self.menu(user))]
         del self.drafts[draftid]
         draft = kept[1]
         result = await self.moodle.send_message(sender, draft.courseid, draft.userid, draft.text)
         if not result.get("sent"):
-            return [Reply(texts.MSG_GONE, self.menu(user))]
-        return [Reply(texts.MSG_SENT.format(student=draft.student), self.menu(user))]
+            return [Reply(texts.MSG_GONE, menu=self.menu(user))]
+        return [Reply(texts.MSG_SENT.format(student=draft.student), menu=self.menu(user))]
 
     async def link(self, sender: str, code: str) -> list[Reply]:
         if not self.code_attempts.allow(sender):
@@ -267,12 +277,12 @@ class Bot:
         if result.get("linked"):
             return [
                 Reply(texts.LINK_OK.format(firstname=result.get("firstname", ""), app=self.app_name)),
-                Reply(self.help_text(user), self.menu(user)),
+                Reply(self.help_text(user), menu=self.menu(user)),
             ]
         if user.get("linked"):
             # An old code, for example from opening the m.me link again: the account is already linked.
             return [Reply(f"{texts.GREETING.format(firstname=user.get('firstname', ''))}\n\n{self.help_text(user)}",
-                          self.menu(user))]
+                          menu=self.menu(user))]
         return [Reply(texts.LINK_FAILED.format(linkurl=user.get("linkurl", "")))]
 
     async def plan(self, sender: str, user: dict[str, Any], overdue_only: bool = False) -> list[Reply]:
@@ -291,12 +301,12 @@ class Bot:
         lines: list[str] = []
         if overdue_only:
             if not overdue:
-                return [Reply(texts.OVERDUE_EMPTY, self.menu(user))]
+                return [Reply(texts.OVERDUE_EMPTY, menu=self.menu(user))]
             lines.append(texts.OVERDUE_HEADER)
             lines += self.item_lines(overdue, zone)
         else:
             if not items:
-                return [Reply(texts.PLAN_EMPTY, self.menu(user))]
+                return [Reply(texts.PLAN_EMPTY, menu=self.menu(user))]
             if overdue:
                 lines.append(texts.OVERDUE_HEADER)
                 lines += self.item_lines(overdue, zone)
@@ -306,12 +316,12 @@ class Bot:
                 lines += self.item_lines(upcoming, zone)
             else:
                 lines.append(texts.PLAN_EMPTY)
-        return [Reply("\n".join(lines), self.menu(user))]
+        return [Reply("\n".join(lines), menu=self.menu(user))]
 
     async def missing(self, sender: str, user: dict[str, Any]) -> list[Reply]:
         rows = (await self.moodle.get_missing(sender)).get("assignments", [])
         if not rows:
-            return [Reply(texts.MISSING_EMPTY, self.menu(user))]
+            return [Reply(texts.MISSING_EMPTY, menu=self.menu(user))]
 
         zone = self.zone(user.get("timezone"))
         lines = [texts.MISSING_HEADER]
@@ -330,20 +340,20 @@ class Bot:
 
     async def confirm_send(self, sender: str, user: dict[str, Any], cmid: int) -> list[Reply]:
         if not user.get("isteacher"):
-            return [Reply(texts.NO_PERMISSION, self.menu(user))]
+            return [Reply(texts.NO_PERMISSION, menu=self.menu(user))]
         rows = (await self.moodle.get_missing(sender)).get("assignments", [])
         row = next((r for r in rows if int(r["cmid"]) == cmid), None)
         if not row:
-            return [Reply(texts.SEND_GONE, self.menu(user))]
+            return [Reply(texts.SEND_GONE, menu=self.menu(user))]
         text = texts.SEND_CONFIRM.format(name=row["name"], missing=row["missing"])
         return [Reply(text, buttons=[(texts.YES_SEND, f"SEND:{cmid}"), (texts.NO, "CANCEL")])]
 
     async def send(self, sender: str, user: dict[str, Any], cmid: int) -> list[Reply]:
         if not user.get("isteacher"):
-            return [Reply(texts.NO_PERMISSION, self.menu(user))]
+            return [Reply(texts.NO_PERMISSION, menu=self.menu(user))]
         key = f"{sender}:{cmid}"
         if key in self.recent_sends:
-            return [Reply(texts.SEND_RECENT, self.menu(user))]
+            return [Reply(texts.SEND_RECENT, menu=self.menu(user))]
         # Remember before sending, so a double tap cannot send twice.
         self.recent_sends.add(key)
         try:
@@ -352,14 +362,14 @@ class Bot:
             self.recent_sends.discard(key)
             raise
         if not result.get("sent"):
-            return [Reply(texts.SEND_NONE, self.menu(user))]
-        return [Reply(texts.SEND_DONE.format(sent=result["sent"]), self.menu(user))]
+            return [Reply(texts.SEND_NONE, menu=self.menu(user))]
+        return [Reply(texts.SEND_DONE.format(sent=result["sent"]), menu=self.menu(user))]
 
     async def choose_course(self, sender: str, user: dict[str, Any], report: str) -> list[Reply]:
         """Asks a teacher which course a report is about. With one course there is nothing to ask."""
         courses = (await self.moodle.get_courses(sender)).get("courses", [])
         if not courses:
-            return [Reply(texts.COURSES_NONE, self.menu(user))]
+            return [Reply(texts.COURSES_NONE, menu=self.menu(user))]
         if len(courses) == 1:
             courseid = int(courses[0]["id"])
             if report == "ATTENTION":
@@ -381,7 +391,7 @@ class Bot:
     async def attention(self, sender: str, user: dict[str, Any], courseid: int) -> list[Reply]:
         """Shows a teacher the students of one course who need attention, and why. Nothing is sent to them."""
         if not user.get("isteacher"):
-            return [Reply(texts.NO_PERMISSION, self.menu(user))]
+            return [Reply(texts.NO_PERMISSION, menu=self.menu(user))]
         data = await self.moodle.get_attention(sender, courseid, days=ATTENTION_DAYS)
         if not data.get("linked"):
             return [Reply(texts.not_linked(user.get("linkurl", ""), self.app_name))]
@@ -403,7 +413,7 @@ class Bot:
             lines += ["", texts.ATTENTION_NOTE]
         if not data.get("lastaccessavailable", True):
             lines.append(texts.ATTENTION_HIDDEN)
-        return [Reply("\n".join(lines), self.menu(user))]
+        return [Reply("\n".join(lines), menu=self.menu(user))]
 
     def reasons(self, student: dict[str, Any]) -> list[str]:
         """The warning signs of one student in words, in the order Moodle gave them."""
@@ -430,18 +440,18 @@ class Bot:
     async def inactive(self, sender: str, user: dict[str, Any], courseid: int) -> list[Reply]:
         """Shows a teacher the inactive students of one course. Nothing is sent to the students."""
         if not user.get("isteacher"):
-            return [Reply(texts.NO_PERMISSION, self.menu(user))]
+            return [Reply(texts.NO_PERMISSION, menu=self.menu(user))]
         data = await self.moodle.get_inactive_students(sender, courseid, days=INACTIVE_DAYS)
         if not data.get("linked"):
             return [Reply(texts.not_linked(user.get("linkurl", ""), self.app_name))]
         if not data.get("lastaccessavailable", True):
-            return [Reply(texts.INACTIVE_HIDDEN, self.menu(user))]
+            return [Reply(texts.INACTIVE_HIDDEN, menu=self.menu(user))]
 
         course = data.get("coursename", "")
         days = data.get("days", INACTIVE_DAYS)
         students = [student for student in data.get("students", []) if student.get("inactive")]
         if not students:
-            return [Reply(texts.INACTIVE_EMPTY.format(course=course, days=days), self.menu(user))]
+            return [Reply(texts.INACTIVE_EMPTY.format(course=course, days=days), menu=self.menu(user))]
 
         with_hours = bool(data.get("timeavailable"))
         lines = [texts.INACTIVE_HEADER.format(course=course, count=len(students), days=days)]
@@ -458,20 +468,20 @@ class Bot:
             lines.append(texts.INACTIVE_MORE.format(count=len(students) - MAX_STUDENTS))
         if with_hours:
             lines += ["", texts.INACTIVE_HOURS_NOTE]
-        return [Reply("\n".join(lines), self.menu(user))]
+        return [Reply("\n".join(lines), menu=self.menu(user))]
 
     async def choose_quiz(self, sender: str, user: dict[str, Any], courseid: int) -> list[Reply]:
         """Lets a teacher pick a quiz of a course. Only quizzes that students have finished are offered."""
         if not user.get("isteacher"):
-            return [Reply(texts.NO_PERMISSION, self.menu(user))]
+            return [Reply(texts.NO_PERMISSION, menu=self.menu(user))]
         courses = (await self.moodle.get_courses(sender)).get("courses", [])
         course = next((row for row in courses if int(row["id"]) == courseid), None)
         if not course:
-            return [Reply(texts.COURSE_GONE, self.menu(user))]
+            return [Reply(texts.COURSE_GONE, menu=self.menu(user))]
 
         quizzes = [quiz for quiz in course.get("quizzes", []) if int(quiz.get("finished", 0)) > 0]
         if not quizzes:
-            return [Reply(texts.QUIZ_NONE.format(course=course["fullname"]), self.menu(user))]
+            return [Reply(texts.QUIZ_NONE.format(course=course["fullname"]), menu=self.menu(user))]
         if len(quizzes) == 1:
             return await self.quiz_results(sender, user, int(quizzes[0]["cmid"]))
 
@@ -486,7 +496,7 @@ class Bot:
     async def quiz_results(self, sender: str, user: dict[str, Any], cmid: int) -> list[Reply]:
         """Shows a teacher the results of one quiz by topic. Nothing is sent to the students."""
         if not user.get("isteacher"):
-            return [Reply(texts.NO_PERMISSION, self.menu(user))]
+            return [Reply(texts.NO_PERMISSION, menu=self.menu(user))]
         data = await self.moodle.get_quiz_topic_results(sender, cmid)
         if not data.get("linked"):
             return [Reply(texts.not_linked(user.get("linkurl", ""), self.app_name))]
@@ -494,7 +504,7 @@ class Bot:
         names = {"quiz": data.get("quizname", ""), "course": data.get("coursename", "")}
         students = data.get("students", [])
         if not students:
-            return [Reply(texts.QUIZ_NO_ATTEMPTS.format(**names), self.menu(user))]
+            return [Reply(texts.QUIZ_NO_ATTEMPTS.format(**names), menu=self.menu(user))]
 
         lines = [texts.QUIZ_HEADER.format(attempted=len(students), notattempted=data.get("notattempted", 0), **names)]
 
@@ -533,7 +543,7 @@ class Bot:
             lines += ["", texts.QUIZ_ESTIMATE_NOTE]
         if any(int(student.get("ungraded", 0)) > 0 for student in students):
             lines.append(texts.QUIZ_UNGRADED_NOTE)
-        return [Reply("\n".join(lines), self.menu(user))]
+        return [Reply("\n".join(lines), menu=self.menu(user))]
 
     @staticmethod
     def number(value: Any) -> str:
@@ -546,17 +556,26 @@ class Bot:
         return " ".join(part for part in (str(student.get("code", "")), str(student.get("fullname", ""))) if part)
 
     def menu(self, user: dict[str, Any]) -> list[tuple[str, str]]:
-        choices = [(texts.MENU_PLAN, "PLAN"), (texts.MENU_OVERDUE, "OVERDUE")]
+        """The main menu, two keys a row. Teachers get their reports first; their own work comes last."""
         if user.get("isteacher"):
-            choices.append((texts.MENU_MISSING, "MISSING"))
-            choices.append((texts.MENU_ATTENTION, "ATTENTION"))
-            choices.append((texts.MENU_INACTIVE, "INACTIVE"))
-            choices.append((texts.MENU_QUIZ, "QUIZ"))
-        choices.append((texts.MENU_HELP, "HELP"))
-        return choices
+            return [
+                (texts.MENU_ATTENTION, "ATTENTION"),
+                (texts.MENU_MISSING, "MISSING"),
+                (texts.MENU_QUIZ, "QUIZ"),
+                (texts.MENU_PLAN, "PLAN"),
+                (texts.MENU_HELP, "HELP"),
+            ]
+        return [(texts.MENU_PLAN, "PLAN"), (texts.MENU_OVERDUE, "OVERDUE"), (texts.MENU_HELP, "HELP")]
+
+    def menu_action(self, user: dict[str, Any], text: str) -> str:
+        """The action of a menu key whose title the user sent, or an empty text."""
+        title = (text or "").strip()
+        return next((payload for name, payload in self.menu(user) if name == title), "")
 
     def help_text(self, user: dict[str, Any]) -> str:
-        return texts.HELP_STUDENT + (texts.HELP_TEACHER if user.get("isteacher") else "")
+        if user.get("isteacher"):
+            return texts.HELP_TEACHER_HEADER + texts.HELP_TEACHER
+        return texts.HELP_STUDENT
 
     def zone(self, name: str | None) -> ZoneInfo:
         for candidate in (name, self.default_timezone, "UTC"):

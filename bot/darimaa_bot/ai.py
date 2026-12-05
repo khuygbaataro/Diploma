@@ -72,6 +72,7 @@ class Answer:
 
     text: str
     drafts: list[Draft] = field(default_factory=list)
+    used_data: bool = False  # whether the answer is built on data the tools read from Moodle
 
 
 class OpenAIClient:
@@ -234,6 +235,7 @@ class Assistant:
             {"role": "user", "content": question[:MAX_QUESTION]},
         ]
         handlers = self._handlers(moodle, sender, labels, zone, teacher, drafts)
+        used_data = False
 
         for _ in range(MAX_ROUNDS):
             response = await self.client.respond(input_items, tools)
@@ -250,10 +252,11 @@ class Assistant:
                 usage = response.get("usage") or {}
                 log.info("AI answered a question: %s input tokens, %s output tokens",
                          usage.get("input_tokens"), usage.get("output_tokens"))
-                return Answer(labels.restore(text), drafts)
+                return Answer(labels.restore(text), drafts, used_data)
 
             # The model's own items go back unchanged, followed by one result for each call.
             input_items += output
+            used_data = True
             for call in calls:
                 result = await self._run(handlers, str(call.get("name", "")), str(call.get("arguments") or "{}"))
                 input_items.append({

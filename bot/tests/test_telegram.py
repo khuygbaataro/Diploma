@@ -94,7 +94,7 @@ def run_client(handler, method: str, *args):
     return asyncio.run(go())
 
 
-def test_replies_carry_the_buttons_as_an_inline_keyboard():
+def test_the_menu_stays_under_the_message_box_and_choices_are_inline():
     sent = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -102,12 +102,21 @@ def test_replies_carry_the_buttons_as_an_inline_keyboard():
         sent.append(json.loads(request.content))
         return httpx.Response(200, json={"ok": True, "result": {}})
 
-    menu = [("7 хоногийн ажил", "PLAN"), ("Хоцорсон ажил", "OVERDUE"), ("Тусламж", "HELP")]
-    run_client(handler, "send", "777", Reply("Сайн уу", quick_replies=menu))
-    assert sent[-1] == {"chat_id": "777", "text": "Сайн уу", "reply_markup": {"inline_keyboard": [
-        [{"text": "7 хоногийн ажил", "callback_data": "PLAN"}, {"text": "Хоцорсон ажил", "callback_data": "OVERDUE"}],
-        [{"text": "Тусламж", "callback_data": "HELP"}],
-    ]}}
+    menu = [("Миний ажил", "PLAN"), ("Хоцорсон ажил", "OVERDUE"), ("Тусламж", "HELP")]
+    run_client(handler, "send", "777", Reply("Сайн уу", menu=menu))
+    assert sent[-1] == {"chat_id": "777", "text": "Сайн уу", "reply_markup": {
+        "keyboard": [[{"text": "Миний ажил"}, {"text": "Хоцорсон ажил"}], [{"text": "Тусламж"}]],
+        "resize_keyboard": True,
+        "is_persistent": True,
+    }}
+
+    # Choices carry ids, so they stay under their message.
+    choices = [("1. Биологи", "ATTENTION_COURSE:12"), ("2. Хими", "ATTENTION_COURSE:13"), ("Болих", "CANCEL")]
+    run_client(handler, "send", "777", Reply("Аль хичээл?", quick_replies=choices, menu=menu))
+    assert sent[-1]["reply_markup"] == {"inline_keyboard": [
+        [{"text": "1. Биологи", "callback_data": "ATTENTION_COURSE:12"}, {"text": "2. Хими", "callback_data": "ATTENTION_COURSE:13"}],
+        [{"text": "Болих", "callback_data": "CANCEL"}],
+    ]}
 
     run_client(handler, "send", "777", Reply("Явуулах уу?", buttons=[("Тийм", "SEND:4"), ("Болих", "CANCEL")]))
     assert sent[-1]["reply_markup"] == {"inline_keyboard": [
@@ -116,7 +125,7 @@ def test_replies_carry_the_buttons_as_an_inline_keyboard():
 
     # Long text is split, and only the last piece has the buttons.
     sent.clear()
-    run_client(handler, "send", "777", Reply("\n".join(["мөр " * 50] * 40), quick_replies=menu))
+    run_client(handler, "send", "777", Reply("\n".join(["мөр " * 50] * 40), menu=menu))
     assert len(sent) == 2
     assert "reply_markup" not in sent[0] and "reply_markup" in sent[1]
     assert all(len(body["text"]) <= 4096 for body in sent)

@@ -52,6 +52,8 @@ class Reply:
     text: str
     quick_replies: list[tuple[str, str]] = field(default_factory=list)  # (title, payload)
     buttons: list[tuple[str, str]] = field(default_factory=list)  # (title, payload), at most 3
+    # The main menu. Telegram keeps it under the message box instead of under every message.
+    menu: list[tuple[str, str]] = field(default_factory=list)  # (title, payload)
 
 
 def parse_events(data: dict[str, Any]) -> list[Incoming]:
@@ -159,10 +161,11 @@ class MessengerClient:
         pieces = split_text(reply.text)
         for index, piece in enumerate(pieces):
             message = {"text": piece}
-            if reply.quick_replies and index == len(pieces) - 1:
+            quick_replies = reply.quick_replies or reply.menu
+            if quick_replies and index == len(pieces) - 1:
                 message["quick_replies"] = [
                     {"content_type": "text", "title": title[:TITLE_LIMIT], "payload": payload}
-                    for title, payload in reply.quick_replies[:13]
+                    for title, payload in quick_replies[:13]
                 ]
             await self._post("me/messages", self._envelope(recipient_id, message))
 

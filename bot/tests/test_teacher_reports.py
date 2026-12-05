@@ -452,24 +452,26 @@ def test_teachers_get_the_reports_in_menu_and_help(setup):
 
     run(bot.handle(tap(TEACHER, "HELP", "k1")))
     reply = messenger.last()
-    assert reply.quick_replies == [
-        ("7 хоногийн ажил", "PLAN"),
-        ("Хоцорсон ажил", "OVERDUE"),
-        ("Илгээгээгүй", "MISSING"),
+    assert reply.menu == [
         ("Анхаарах оюутан", "ATTENTION"),
-        ("Идэвхгүй оюутан", "INACTIVE"),
+        ("Сануулга илгээх", "MISSING"),
         ("Сорилын дүн", "QUIZ"),
+        ("Миний ажил", "PLAN"),
         ("Тусламж", "HELP"),
     ]
+    assert reply.quick_replies == []
     assert "• «Анхаарах оюутан»: хичээлдээ ороогүй, даалгавар дутуу, сорил сул оюутнууд, шалтгаантай нь" in reply.text
-    assert "• «Идэвхгүй оюутан»: хичээлдээ сүүлийн 7 хоногт ороогүй оюутнууд" in reply.text
+    assert "• «идэвхгүй оюутан» гэж бичвэл: сүүлийн 7 хоногт хичээлдээ ороогүй оюутнууд" in reply.text
     assert "• «Сорилын дүн»: сорилын дүн сэдэв тус бүрээр, сул сэдэвтэй оюутнууд" in reply.text
+    # The old titles still work when typed.
+    assert intent("Илгээгээгүй") == "MISSING"
+    assert intent("7 хоногийн ажил") == "PLAN"
 
     # Students keep their short menu and help.
     run(bot.handle(tap(STUDENT, "HELP", "k2")))
     reply = messenger.last()
-    assert [payload for _, payload in reply.quick_replies] == ["PLAN", "OVERDUE", "HELP"]
-    assert "Идэвхгүй" not in reply.text
+    assert [payload for _, payload in reply.menu] == ["PLAN", "OVERDUE", "HELP"]
+    assert "идэвхгүй" not in reply.text.lower()
     assert "Сорилын дүн" not in reply.text
     assert "Анхаарах" not in reply.text
 
@@ -483,6 +485,8 @@ def test_quick_reply_titles_fit_in_twenty_characters(setup):
     assert intent(texts.MENU_ATTENTION) == "ATTENTION"
     assert intent(texts.MENU_INACTIVE) == "INACTIVE"
     assert intent(texts.MENU_QUIZ) == "QUIZ"
+    assert intent(texts.MENU_MISSING) == "MISSING"
+    assert intent(texts.MENU_PLAN) == "PLAN"
 
 
 # Release.
