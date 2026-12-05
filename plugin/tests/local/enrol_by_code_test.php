@@ -176,6 +176,38 @@ final class enrol_by_code_test extends \advanced_testcase {
     }
 
     /**
+     * Moodle sends the course welcome message after the enrolment is saved. When the message cannot
+     * be sent, here by email to a student without an email address, the students stay enrolled and
+     * the result says so.
+     */
+    public function test_a_failed_welcome_message_does_not_hide_the_enrolment(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$course, $users] = $this->create_students();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $context = \core\context\course::instance($course->id);
+        $manual = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'manual'], '*', MUST_EXIST);
+        $DB->set_field('enrol', 'customint1', ENROL_SEND_EMAIL_FROM_COURSE_CONTACT, ['id' => $manual->id]);
+        $DB->set_field('user', 'email', '', ['id' => $users['sw26b001']->id]);
+        $this->setUser($teacher);
+
+        $done = enrol_by_code::enrol($course, $teacher, 'sw26b001', 1);
+
+        $this->assertFalse($done['changed']);
+        $this->assertSame(1, $done['enrolled']);
+        $this->assertTrue(is_enrolled($context, $users['sw26b001'], '', true));
+        $messages = array_column($this->getDebuggingMessages(), 'message');
+        $failed = preg_grep('/^Error calling message processor/', $messages);
+        $ours = preg_grep('/^The students were enrolled, but a message/', $messages);
+        // In the PostgreSQL test runs Moodle does not get as far as sending the message, so nothing fails there.
+        if ($DB->get_dbfamily() === 'mysql') {
+            $this->assertNotEmpty($failed);
+        }
+        $this->assertCount($failed ? 1 : 0, $ours);
+        $this->resetDebugging();
+    }
+
+    /**
      * When the list no longer gives the number the teacher saw, nobody is enrolled.
      */
     public function test_expected_mismatch_enrols_nobody(): void {

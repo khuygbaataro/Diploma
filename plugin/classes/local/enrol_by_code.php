@@ -192,7 +192,21 @@ class enrol_by_code {
             'userid' => $teacher->id,
             'other' => ['count' => count($students), 'groupid' => $groupid],
         ])->trigger();
-        $transaction->allow_commit();
+        try {
+            $transaction->allow_commit();
+        } catch (\core\exception\moodle_exception $e) {
+            // Moodle sends the course welcome messages only after the commit. When a message output
+            // fails then, for example email to a student without an email address, Moodle throws, but
+            // the students are enrolled already, and that is what the teacher must be told.
+            $states = self::get_enrolment_states($course, array_column($students, 'userid'));
+            if ($DB->is_transaction_started() || count(array_keys($states, self::ENROLLED, true)) !== count($students)) {
+                throw $e;
+            }
+            debugging(
+                'The students were enrolled, but a message to them could not be sent: ' . $e->getMessage(),
+                DEBUG_DEVELOPER
+            );
+        }
 
         return ['changed' => false, 'enrolled' => count($students), 'result' => $result];
     }

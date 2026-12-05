@@ -1,5 +1,12 @@
 # Changes
 
+## 0.10.1 (2026-12-07)
+
+- Enrolling students by code no longer reports an error when the students were enrolled but
+  Moodle could not send them the course welcome message, for example when the site's mail server
+  does not work. Moodle sends that message only after the enrolment is saved, so the students stay
+  enrolled, and the page and the bot now say so.
+
 ## 0.10.0 (2026-12-07)
 
 Teachers enrol many existing students into their course at once from a list of student codes, on a
