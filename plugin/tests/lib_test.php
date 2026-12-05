@@ -51,6 +51,7 @@ final class lib_test extends \advanced_testcase {
         $this->assertNotFalse($node->find('local_darimaa_atrisk', \navigation_node::TYPE_SETTING));
         $this->assertNotFalse($node->find('local_darimaa_lecture', \navigation_node::TYPE_SETTING));
         $this->assertNotFalse($node->find('local_darimaa_questions', \navigation_node::TYPE_SETTING));
+        $this->assertNotFalse($node->find('local_darimaa_enrol', \navigation_node::TYPE_SETTING));
 
         $this->setUser($student);
         $node = \navigation_node::create('Course');
@@ -59,5 +60,6 @@ final class lib_test extends \advanced_testcase {
         $this->assertFalse($node->find('local_darimaa_atrisk', \navigation_node::TYPE_SETTING));
         $this->assertFalse($node->find('local_darimaa_lecture', \navigation_node::TYPE_SETTING));
         $this->assertFalse($node->find('local_darimaa_questions', \navigation_node::TYPE_SETTING));
+        $this->assertFalse($node->find('local_darimaa_enrol', \navigation_node::TYPE_SETTING));
     }
 }

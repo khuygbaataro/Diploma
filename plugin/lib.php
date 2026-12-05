@@ -23,13 +23,26 @@
  */
 
 /**
- * Adds the teacher pages to the course navigation: missing submissions, students who need attention and lecture text.
+ * Adds the teacher pages to the course navigation: enrolment by code, missing submissions, students who need
+ * attention, lecture text and questions from a lecture.
  *
  * @param navigation_node $navigation The course navigation node.
  * @param stdClass $course The course.
  * @param context $context The course context.
  */
 function local_darimaa_extend_navigation_course($navigation, $course, $context): void {
+    // The full check, with the student role, is made on the page.
+    if (has_capability('enrol/manual:enrol', $context) && has_capability('moodle/role:assign', $context)) {
+        $navigation->add(
+            get_string('enrol', 'local_darimaa'),
+            new \core\url('/local/darimaa/enrol.php', ['id' => $course->id]),
+            navigation_node::TYPE_SETTING,
+            null,
+            'local_darimaa_enrol',
+            new \core\output\pix_icon('i/enrolusers', '')
+        );
+    }
+
     if (!has_capability('local/darimaa:sendreminders', $context)) {
         return;
     }

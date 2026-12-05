@@ -63,6 +63,141 @@ class enrol_by_code {
     ];
 
     /**
+     * The role new students get: the first role of the archetype "student".
+     *
+     * @return \stdClass|null The role, or null when the site has no student role.
+     */
+    public static function get_student_role(): ?\stdClass {
+        $roles = get_archetype_roles('student');
+        return $roles ? reset($roles) : null;
+    }
+
+    /**
+     * The course's first active manual enrolment method.
+     *
+     * @param \stdClass $course The course.
+     * @return \stdClass|null The enrolment instance, or null when the course has none or manual enrolment is off.
+     */
+    public static function get_manual_instance(\stdClass $course): ?\stdClass {
+        if (!enrol_is_enabled('manual')) {
+            return null;
+        }
+        foreach (enrol_get_instances($course->id, true) as $instance) {
+            if ($instance->enrol === 'manual') {
+                return $instance;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Whether a teacher may enrol students by code in a course: they may enrol with manual
+     * enrolment and assign the student role there.
+     *
+     * @param \stdClass $course The course.
+     * @param \stdClass $teacher The teacher.
+     * @return bool
+     */
+    public static function can_enrol(\stdClass $course, \stdClass $teacher): bool {
+        $context = \core\context\course::instance($course->id);
+        $role = self::get_student_role();
+        if (
+            !$role
+            || !has_capability('enrol/manual:enrol', $context, $teacher)
+            || !has_capability('moodle/role:assign', $context, $teacher)
+        ) {
+            return false;
+        }
+        return array_key_exists($role->id, get_assignable_roles($context, ROLENAME_ALIAS, false, $teacher));
+    }
+
+    /**
+     * Stops when a teacher may not enrol students by code in a course.
+     *
+     * @param \stdClass $course The course.
+     * @param \stdClass $teacher The teacher.
+     * @throws \core\exception\required_capability_exception
+     */
+    public static function require_can_enrol(\stdClass $course, \stdClass $teacher): void {
+        if (!self::can_enrol($course, $teacher)) {
+            throw new \core\exception\required_capability_exception(
+                \core\context\course::instance($course->id),
+                'enrol/manual:enrol',
+                'nopermissions',
+                ''
+            );
+        }
+    }
+
+    /**
+     * Enrols the students of a list who can be enrolled, as students, with the course's manual
+     * enrolment method, and adds them to a group if one is given.
+     *
+     * The list is matched again first. When the number of students to enrol is no longer the
+     * number the teacher saw in the preview, nobody is enrolled and the new result is returned.
+     *
+     * @param \stdClass $course The course.
+     * @param \stdClass $teacher The teacher who confirmed the preview.
+     * @param string $text The pasted codes.
+     * @param int $expected The number of students to enrol that the teacher saw.
+     * @param int $groupid A group of the course to add the students to, or 0.
+     * @return array changed (bool), enrolled (the number of students enrolled) and result (as from match()).
+     * @throws \core\exception\moodle_exception When the course has no manual enrolment or the group is wrong.
+     */
+    public static function enrol(\stdClass $course, \stdClass $teacher, string $text, int $expected, int $groupid = 0): array {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/group/lib.php');
+
+        self::require_can_enrol($course, $teacher);
+        $context = \core\context\course::instance($course->id);
+        $instance = self::get_manual_instance($course);
+        if (!$instance) {
+            throw new \core\exception\moodle_exception('enrol_nomanual', 'local_darimaa');
+        }
+        if ($groupid) {
+            $group = groups_get_group($groupid);
+            if (!$group || (int) $group->courseid !== (int) $course->id) {
+                throw new \core\exception\moodle_exception('invalidparameter', 'debug');
+            }
+            if (!has_capability('moodle/course:managegroups', $context, $teacher)) {
+                throw new \core\exception\required_capability_exception(
+                    $context,
+                    'moodle/course:managegroups',
+                    'nopermissions',
+                    ''
+                );
+            }
+        }
+
+        $result = self::match($course, $text);
+        $students = $result[self::TOENROL];
+        if (count($students) !== $expected) {
+            return ['changed' => true, 'enrolled' => 0, 'result' => $result];
+        }
+        if (!$students) {
+            return ['changed' => false, 'enrolled' => 0, 'result' => $result];
+        }
+
+        $plugin = enrol_get_plugin('manual');
+        $roleid = (int) self::get_student_role()->id;
+        $transaction = $DB->start_delegated_transaction();
+        foreach ($students as $student) {
+            $plugin->enrol_user($instance, $student['userid'], $roleid);
+            if ($groupid) {
+                groups_add_member($groupid, $student['userid']);
+            }
+        }
+        \local_darimaa\event\students_enrolled::create([
+            'context' => $context,
+            'userid' => $teacher->id,
+            'other' => ['count' => count($students), 'groupid' => $groupid],
+        ])->trigger();
+        $transaction->allow_commit();
+
+        return ['changed' => false, 'enrolled' => count($students), 'result' => $result];
+    }
+
+    /**
      * Splits pasted text into codes: new lines, commas, semicolons, spaces and tabs separate them,
      * as when a column is copied from Excel.
      *

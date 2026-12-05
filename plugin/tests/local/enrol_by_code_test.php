@@ -133,6 +133,112 @@ final class enrol_by_code_test extends \advanced_testcase {
     }
 
     /**
+     * Only the students to enrol are enrolled, as students, with manual enrolment and into the group.
+     * Other enrolments stay as they were, and the events are triggered.
+     */
+    public function test_enrol_into_group(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$course, $users] = $this->create_students();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $group = $this->getDataGenerator()->create_group(['courseid' => $course->id]);
+        $context = \core\context\course::instance($course->id);
+        $this->setUser($teacher);
+
+        $sink = $this->redirectEvents();
+        $done = enrol_by_code::enrol($course, $teacher, "sw26b001\nsw26b002\nsw26b003\nsw26b404\nsw26b004", 1, (int) $group->id);
+        $events = $sink->get_events();
+        $sink->close();
+
+        $this->assertFalse($done['changed']);
+        $this->assertSame(1, $done['enrolled']);
+        $this->assertTrue(is_enrolled($context, $users['sw26b001'], '', true));
+        $this->assertTrue(groups_is_member($group->id, $users['sw26b001']->id));
+        $studentrole = enrol_by_code::get_student_role();
+        $this->assertTrue(user_has_role_assignment($users['sw26b001']->id, $studentrole->id, $context->id));
+        $manual = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'manual'], '*', MUST_EXIST);
+        $this->assertTrue($DB->record_exists('user_enrolments', ['enrolid' => $manual->id, 'userid' => $users['sw26b001']->id]));
+
+        // Nobody else changed: the suspended enrolment stays suspended, the suspended account is not enrolled.
+        $this->assertFalse(is_enrolled($context, $users['sw26b003'], '', true));
+        $this->assertFalse(is_enrolled($context, $users['sw26b004']));
+        $this->assertFalse(groups_is_member($group->id, $users['sw26b002']->id));
+
+        $names = array_map(static fn($event): string => get_class($event), $events);
+        $this->assertContains(\core\event\user_enrolment_created::class, $names);
+        $ours = array_values(array_filter(
+            $events,
+            static fn($event): bool => $event instanceof \local_darimaa\event\students_enrolled
+        ));
+        $this->assertCount(1, $ours);
+        $this->assertSame(1, $ours[0]->other['count']);
+        $this->assertEquals($teacher->id, $ours[0]->userid);
+    }
+
+    /**
+     * When the list no longer gives the number the teacher saw, nobody is enrolled.
+     */
+    public function test_expected_mismatch_enrols_nobody(): void {
+        $this->resetAfterTest();
+        [$course, $users] = $this->create_students();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $this->setUser($teacher);
+
+        $done = enrol_by_code::enrol($course, $teacher, 'sw26b001 sw26b404', 2);
+
+        $this->assertTrue($done['changed']);
+        $this->assertSame(0, $done['enrolled']);
+        $this->assertSame(['sw26b001'], $this->codes($done['result'])[enrol_by_code::TOENROL]);
+        $this->assertFalse(is_enrolled(\core\context\course::instance($course->id), $users['sw26b001']));
+    }
+
+    /**
+     * Without an active manual enrolment method nobody is enrolled. Students and teachers of other
+     * courses may not enrol, and a group of another course is refused.
+     */
+    public function test_refusals(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        [$course, $users] = $this->create_students();
+        $teacher = $generator->create_and_enrol($course, 'editingteacher');
+        $student = $generator->create_and_enrol($course, 'student');
+        $other = $generator->create_course();
+        $otherteacher = $generator->create_and_enrol($other, 'editingteacher');
+        $othergroup = $generator->create_group(['courseid' => $other->id]);
+
+        foreach ([$student, $otherteacher] as $caller) {
+            $this->setUser($caller);
+            $this->assertFalse(enrol_by_code::can_enrol($course, $caller));
+            try {
+                enrol_by_code::enrol($course, $caller, 'sw26b001', 1);
+                $this->fail('A user without the right enrolled a student');
+            } catch (\core\exception\required_capability_exception $exception) {
+                $this->assertSame('nopermissions', $exception->errorcode);
+            }
+        }
+
+        $this->setUser($teacher);
+        $this->assertTrue(enrol_by_code::can_enrol($course, $teacher));
+        try {
+            enrol_by_code::enrol($course, $teacher, 'sw26b001', 1, (int) $othergroup->id);
+            $this->fail('A group of another course was used');
+        } catch (\core\exception\moodle_exception $exception) {
+            $this->assertSame('invalidparameter', $exception->errorcode);
+        }
+
+        $DB->set_field('enrol', 'status', ENROL_INSTANCE_DISABLED, ['courseid' => $course->id, 'enrol' => 'manual']);
+        $this->assertNull(enrol_by_code::get_manual_instance($course));
+        try {
+            enrol_by_code::enrol($course, $teacher, 'sw26b001', 1);
+            $this->fail('A student was enrolled without manual enrolment');
+        } catch (\core\exception\moodle_exception $exception) {
+            $this->assertSame('enrol_nomanual', $exception->errorcode);
+        }
+        $this->assertFalse(is_enrolled(\core\context\course::instance($course->id), $users['sw26b001']));
+    }
+
+    /**
      * A list of 500 codes is matched, a longer one is refused. The guest account is never found.
      */
     public function test_limit_and_guest(): void {
