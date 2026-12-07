@@ -143,12 +143,28 @@ class majors {
     }
 
     /**
-     * Deletes a major.
+     * Counts the applicants of each major, in all years.
+     *
+     * @return int[] Numbers keyed by major id; majors without applicants are left out.
+     */
+    public static function count_applicants(): array {
+        global $DB;
+        return array_map('intval', $DB->get_records_sql_menu(
+            'SELECT majorid, COUNT(1) FROM {' . applicants::TABLE . '} GROUP BY majorid'
+        ));
+    }
+
+    /**
+     * Deletes a major that no applicant applied for. A major with applicants can only be hidden.
      *
      * @param int $id The major.
+     * @throws \core\exception\moodle_exception When the major has applicants.
      */
     public static function delete(int $id): void {
         global $DB;
+        if ($DB->record_exists(applicants::TABLE, ['majorid' => $id])) {
+            throw new \core\exception\moodle_exception('major_inuse', 'local_darimaa');
+        }
         $DB->delete_records(self::TABLE, ['id' => $id]);
     }
 }

@@ -49,6 +49,9 @@ if (in_array($action, ['up', 'down', 'show', 'hide'], true)) {
 
 if ($action === 'delete') {
     $major = $DB->get_record(majors::TABLE, ['id' => $id], '*', MUST_EXIST);
+    if (!empty(majors::count_applicants()[$id])) {
+        redirect($baseurl, get_string('major_inuse', 'local_darimaa'), null, notification::NOTIFY_ERROR);
+    }
     if (optional_param('confirm', 0, PARAM_BOOL)) {
         require_sesskey();
         majors::delete($id);
@@ -87,6 +90,7 @@ echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('majors', 'local_darimaa'));
 
 $all = array_values(majors::get_all());
+$counts = majors::count_applicants();
 if (!$all) {
     echo $OUTPUT->notification(get_string('major_none', 'local_darimaa'), notification::NOTIFY_INFO);
 } else {
@@ -95,6 +99,7 @@ if (!$all) {
         get_string('major_name', 'local_darimaa'),
         get_string('major_shortname', 'local_darimaa'),
         get_string('major_codeprefix', 'local_darimaa'),
+        get_string('major_applicants', 'local_darimaa'),
         get_string('actions'),
     ];
     $table->attributes['class'] = 'generaltable';
@@ -115,12 +120,15 @@ if (!$all) {
         if ($index < count($all) - 1) {
             $icons[] = $OUTPUT->action_icon($link('down'), new pix_icon('t/down', get_string('movedown')));
         }
-        $icons[] = $OUTPUT->action_icon($link('delete'), new pix_icon('t/delete', get_string('delete')));
+        if (empty($counts[$major->id])) {
+            $icons[] = $OUTPUT->action_icon($link('delete'), new pix_icon('t/delete', get_string('delete')));
+        }
         $name = majors::name($major);
         $table->data[] = [
             $major->visible ? $name : \core\output\html_writer::span($name, 'dimmed_text'),
             s($major->shortname),
             s((string) $major->codeprefix),
+            $counts[$major->id] ?? 0,
             implode(' ', $icons),
         ];
     }

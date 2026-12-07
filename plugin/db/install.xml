@@ -95,5 +95,47 @@
         <INDEX NAME="visible-sortorder" UNIQUE="false" FIELDS="visible, sortorder"/>
       </INDEXES>
     </TABLE>
+    <TABLE NAME="local_darimaa_applicant" COMMENT="A person who applied for a major, by the public form or through admissions staff. Not a Moodle user.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="admissionyear" TYPE="int" LENGTH="4" NOTNULL="true" SEQUENCE="false" COMMENT="The admission the applicant belongs to, for example 2026"/>
+        <FIELD NAME="majorid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="The major applied for"/>
+        <FIELD NAME="lastname" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="firstname" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="phone" TYPE="char" LENGTH="30" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="email" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="school" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="The school the applicant finished"/>
+        <FIELD NAME="city" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false" COMMENT="The city or aimag"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="new" SEQUENCE="false" COMMENT="new, contacted, approved, confirmed or declined"/>
+        <FIELD NAME="chance" TYPE="char" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="The chance of enrolment staff see: high, medium or low; empty when not set"/>
+        <FIELD NAME="source" TYPE="char" LENGTH="10" NOTNULL="true" DEFAULT="form" SEQUENCE="false" COMMENT="form, or staff for an applicant added by hand"/>
+        <FIELD NAME="consent" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Whether the applicant ticked the consent box of the form"/>
+        <FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The staff member who added the applicant by hand, 0 for the form"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="majorid" TYPE="foreign" FIELDS="majorid" REFTABLE="local_darimaa_major" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="admissionyear-status" UNIQUE="false" FIELDS="admissionyear, status"/>
+        <INDEX NAME="phone" UNIQUE="false" FIELDS="phone"/>
+        <INDEX NAME="createdby" UNIQUE="false" FIELDS="createdby"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_darimaa_appscore" COMMENT="An exam result an applicant gave: subject and score">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="applicantid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="3" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="subject" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="score" TYPE="number" LENGTH="6" NOTNULL="true" DEFAULT="0" SEQUENCE="false" DECIMALS="2"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="applicantid" TYPE="foreign" FIELDS="applicantid" REFTABLE="local_darimaa_applicant" REFFIELDS="id"/>
+      </KEYS>
+    </TABLE>
   </TABLES>
 </XMLDB>

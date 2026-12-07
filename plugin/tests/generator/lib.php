@@ -52,4 +52,43 @@ class local_darimaa_generator extends component_generator_base {
         $id = \local_darimaa\local\majors::save($data);
         return $DB->get_record(\local_darimaa\local\majors::TABLE, ['id' => $id], '*', MUST_EXIST);
     }
+
+    /**
+     * Creates an invented applicant.
+     *
+     * @param array $record The fields of the applicant (majorid or major as a short name is needed), and
+     *                      admissionyear, status, chance, source, createdby, timecreated and scores
+     *                      (subject and score rows).
+     * @return stdClass The applicant.
+     */
+    public function create_applicant(array $record = []): stdClass {
+        global $DB;
+
+        if (empty($record['majorid']) && !empty($record['major'])) {
+            $record['majorid'] = $DB->get_field(
+                \local_darimaa\local\majors::TABLE,
+                'id',
+                ['shortname' => $record['major']],
+                MUST_EXIST
+            );
+        }
+        $data = (object) array_merge([
+            'lastname' => 'Testova',
+            'firstname' => 'Applicant',
+            'phone' => '+976 0000 0000',
+            'email' => '',
+            'school' => 'Invented School No. 1',
+            'city' => 'Invented City',
+            'consent' => 1,
+        ], $record);
+        $source = $record['source'] ?? \local_darimaa\local\applicants::SOURCE_FORM;
+        $createdby = (int) ($record['createdby'] ?? 0);
+        $id = \local_darimaa\local\applicants::create($data, $record['scores'] ?? [], $source, $createdby);
+
+        $update = array_intersect_key($record, array_flip(['status', 'chance', 'timecreated']));
+        if ($update) {
+            $DB->update_record(\local_darimaa\local\applicants::TABLE, (object) (['id' => $id] + $update));
+        }
+        return \local_darimaa\local\applicants::get($id);
+    }
 }
