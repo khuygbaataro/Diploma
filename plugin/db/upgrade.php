@@ -124,5 +124,26 @@ function xmldb_local_darimaa_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120600, 'local', 'darimaa');
     }
 
+    if ($oldversion < 2026120800) {
+        // The majors of the admission.
+        $table = new xmldb_table('local_darimaa_major');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('name', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('shortname', XMLDB_TYPE_CHAR, '50', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('codeprefix', XMLDB_TYPE_CHAR, '20', null, null, null, null);
+        $table->add_field('visible', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '1');
+        $table->add_field('sortorder', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_index('shortname', XMLDB_INDEX_UNIQUE, ['shortname']);
+        $table->add_index('visible-sortorder', XMLDB_INDEX_NOTUNIQUE, ['visible', 'sortorder']);
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+
+        upgrade_plugin_savepoint(true, 2026120800, 'local', 'darimaa');
+    }
+
     return true;
 }

@@ -23,6 +23,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+$string['admissions'] = 'Admissions';
 $string['anonymous'] = 'Anonymous submissions';
 $string['app_messenger'] = 'Messenger';
 $string['app_telegram'] = 'Telegram';
@@ -125,6 +126,20 @@ $string['linkcodeinstructions'] = 'Send this code to the Teacher & Student Assis
 $string['linked'] = 'Your {$a} account is connected to the Teacher & Student Assistant.';
 $string['linkheading'] = 'Chat app connection';
 $string['linkintro'] = 'Connect a chat app to ask the Teacher & Student Assistant about your deadlines. Get a code here, then send it to the assistant in the chat app.';
+$string['major'] = 'Major';
+$string['major_add'] = 'Add a major';
+$string['major_codeprefix'] = 'Student code prefix';
+$string['major_codeprefix_help'] = 'Optional. The start of the student codes of this major, for example SW. It is kept for the accounts of admitted applicants, which come in a later version.';
+$string['major_delete_confirm'] = 'Delete the major "{$a}"?';
+$string['major_deleted'] = 'The major was deleted.';
+$string['major_edit'] = 'Edit the major';
+$string['major_name'] = 'Name';
+$string['major_none'] = 'There are no majors yet. Add the majors applicants can apply for.';
+$string['major_saved'] = 'The major was saved.';
+$string['major_shortname'] = 'Short name';
+$string['major_shortname_taken'] = 'Another major already has this short name.';
+$string['major_visible'] = 'Applicants can choose it';
+$string['majors'] = 'Majors';
 $string['message'] = 'Message';
 $string['message_help'] = 'These placeholders are replaced for each student: {firstname}, {lastname}, {assignment}, {course}, {duedate} and {link}. The due date includes any extension or override the student has.';
 $string['messagelength'] = 'The message must have between 1 and {$a} characters.';

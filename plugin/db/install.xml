@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/darimaa/db" VERSION="20261206" COMMENT="XMLDB file for Moodle local/darimaa"
+<XMLDB PATH="local/darimaa/db" VERSION="20261208" COMMENT="XMLDB file for Moodle local/darimaa"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
 >
@@ -75,6 +75,25 @@
         <KEY NAME="twinof" TYPE="foreign" FIELDS="twinof" REFTABLE="local_darimaa_qdraft" REFFIELDS="id"/>
         <KEY NAME="questionid" TYPE="foreign" FIELDS="questionid" REFTABLE="question" REFFIELDS="id"/>
       </KEYS>
+    </TABLE>
+    <TABLE NAME="local_darimaa_major" COMMENT="A major that applicants can apply for">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="The name shown to applicants"/>
+        <FIELD NAME="shortname" TYPE="char" LENGTH="50" NOTNULL="true" SEQUENCE="false" COMMENT="A short unique name, for staff"/>
+        <FIELD NAME="codeprefix" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="The start of the student codes of this major, if any"/>
+        <FIELD NAME="visible" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Whether applicants can choose it on the form"/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The order on the form and in the lists"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="shortname" UNIQUE="true" FIELDS="shortname"/>
+        <INDEX NAME="visible-sortorder" UNIQUE="false" FIELDS="visible, sortorder"/>
+      </INDEXES>
     </TABLE>
   </TABLES>
 </XMLDB>
