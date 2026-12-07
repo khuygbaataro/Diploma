@@ -142,7 +142,7 @@
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="applicantid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The staff member, 0 when not known any more"/>
-        <FIELD NAME="type" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="note" SEQUENCE="false" COMMENT="note, status or chance"/>
+        <FIELD NAME="type" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="note" SEQUENCE="false" COMMENT="note, status, chance or email"/>
         <FIELD NAME="contactresult" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="For a note about a call: reached, noanswer or callback"/>
         <FIELD NAME="oldvalue" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="For a change: the status or chance before"/>
         <FIELD NAME="newvalue" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="For a change: the status or chance after"/>
@@ -154,6 +154,22 @@
         <KEY NAME="applicantid" TYPE="foreign" FIELDS="applicantid" REFTABLE="local_darimaa_applicant" REFFIELDS="id"/>
         <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
       </KEYS>
+    </TABLE>
+    <TABLE NAME="local_darimaa_emailtpl" COMMENT="Email templates of the admission: one for a major, or one for the majors without their own">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="majorid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The major, 0 for the majors without their own template"/>
+        <FIELD NAME="subject" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="body" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="Plain text with placeholders such as {firstname}"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="majorid" UNIQUE="true" FIELDS="majorid"/>
+      </INDEXES>
     </TABLE>
   </TABLES>
 </XMLDB>

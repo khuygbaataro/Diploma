@@ -211,5 +211,23 @@ function xmldb_local_darimaa_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120803, 'local', 'darimaa');
     }
 
+    if ($oldversion < 2026120804) {
+        // The email templates of the admission.
+        $table = new xmldb_table('local_darimaa_emailtpl');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('majorid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('subject', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('body', XMLDB_TYPE_TEXT, null, null, XMLDB_NOTNULL, null, null);
+        $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_index('majorid', XMLDB_INDEX_UNIQUE, ['majorid']);
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+
+        upgrade_plugin_savepoint(true, 2026120804, 'local', 'darimaa');
+    }
+
     return true;
 }

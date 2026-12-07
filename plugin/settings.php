@@ -33,6 +33,12 @@ $ADMIN->add('local_darimaa_admissions', new admin_externalpage(
     new \core\url('/local/darimaa/applicants.php'),
     'local/darimaa:manageadmissions'
 ));
+$ADMIN->add('local_darimaa_admissions', new admin_externalpage(
+    'local_darimaa_emailtemplates',
+    new lang_string('emailtemplates', 'local_darimaa'),
+    new \core\url('/local/darimaa/emailtemplates.php'),
+    'local/darimaa:manageadmissions'
+));
 
 if ($hassiteconfig) {
     $ADMIN->add('local_darimaa_admissions', new admin_externalpage(

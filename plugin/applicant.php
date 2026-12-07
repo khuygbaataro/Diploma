@@ -31,6 +31,7 @@ use local_darimaa\form\applicant_state_form;
 use local_darimaa\local\admissions;
 use local_darimaa\local\applicant_timeline;
 use local_darimaa\local\applicants;
+use local_darimaa\local\email_templates;
 use local_darimaa\local\majors;
 
 require(__DIR__ . '/../../config.php');
@@ -55,6 +56,12 @@ if ($data = $stateform->get_data()) {
     }
     applicant_timeline::set_chance($id, (string) $data->chance, (int) $USER->id);
     redirect($url, get_string('applicant_saved', 'local_darimaa'), null, notification::NOTIFY_SUCCESS);
+}
+if (optional_param('action', '', PARAM_ALPHA) === 'email' && data_submitted() && confirm_sesskey()) {
+    if (email_templates::send($id, (int) $USER->id)) {
+        redirect($url, get_string('applicant_email_sent', 'local_darimaa'), null, notification::NOTIFY_SUCCESS);
+    }
+    redirect($url, get_string('applicant_email_failed', 'local_darimaa'), null, notification::NOTIFY_ERROR);
 }
 if ($data = $noteform->get_data()) {
     applicant_timeline::add_note($id, (int) $USER->id, (string) $data->note, (string) $data->contactresult);
@@ -133,6 +140,24 @@ echo $OUTPUT->heading(get_string('applicant_work', 'local_darimaa'), 3);
 $stateform->display();
 $noteform->display();
 
+// The email of the applicant's major, filled in, for staff to read before they send it.
+echo $OUTPUT->heading(get_string('applicant_email_heading', 'local_darimaa'), 3);
+$email = email_templates::preview($applicant);
+if ($email === null) {
+    $reason = email_templates::can_receive($applicant) ? 'emailtemplate_none' : 'emailtemplate_noaddress';
+    echo $OUTPUT->notification(get_string($reason, 'local_darimaa'), notification::NOTIFY_INFO);
+} else {
+    $subject = get_string('emailtemplate_subject', 'local_darimaa') . ': ' . html_writer::tag('strong', s($email['subject']));
+    $body = format_text($email['body'], FORMAT_PLAIN, ['context' => $context]);
+    echo html_writer::div(html_writer::div($subject, 'mb-2') . html_writer::div($body), 'border rounded p-3 mb-2');
+    echo $OUTPUT->single_button(
+        new \core\url($url, ['action' => 'email']),
+        get_string('applicant_email_send', 'local_darimaa'),
+        'post',
+        ['type' => \core\output\single_button::BUTTON_PRIMARY]
+    );
+}
+
 // The timeline.
 echo $OUTPUT->heading(get_string('applicant_timeline', 'local_darimaa'), 3);
 $entries = applicant_timeline::get_entries($id);
@@ -153,6 +178,8 @@ if (!$entries) {
                 );
             }
             $body .= format_text((string) $entry->note, FORMAT_PLAIN, ['context' => $context]);
+        } else if ($entry->type === applicant_timeline::TYPE_EMAIL) {
+            $body = html_writer::tag('em', s(get_string('applicant_email_timeline', 'local_darimaa', $entry->note)));
         } else {
             $body = html_writer::tag('em', s(applicant_timeline::describe_change($entry)));
         }

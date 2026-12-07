@@ -37,6 +37,9 @@ class applicant_timeline {
     /** @var string A change of the chance. */
     public const TYPE_CHANCE = 'chance';
 
+    /** @var string An email sent to the applicant; the note is its subject. */
+    public const TYPE_EMAIL = 'email';
+
     /** @var string[] The results of a call or a visit. */
     public const CONTACT_RESULTS = ['reached', 'noanswer', 'callback'];
 
@@ -110,6 +113,22 @@ class applicant_timeline {
         $noteid = self::write($id, $userid, self::TYPE_NOTE, null, null, $note === '' ? null : $note, $contactresult ?: null);
         $DB->set_field(applicants::TABLE, 'timemodified', time(), ['id' => $id]);
         return $noteid;
+    }
+
+    /**
+     * Writes an email sent to an applicant to the timeline.
+     *
+     * @param int $id The applicant.
+     * @param int $userid The staff member who sent it.
+     * @param string $subject The subject of the email.
+     * @return int The entry's id.
+     */
+    public static function add_email(int $id, int $userid, string $subject): int {
+        global $DB;
+
+        $entryid = self::write($id, $userid, self::TYPE_EMAIL, null, null, $subject, null);
+        $DB->set_field(applicants::TABLE, 'timemodified', time(), ['id' => $id]);
+        return $entryid;
     }
 
     /**
