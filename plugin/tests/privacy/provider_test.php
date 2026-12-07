@@ -32,6 +32,8 @@ use local_darimaa\external\get_quiz_topic_results;
 use local_darimaa\external\get_user;
 use local_darimaa\external\link_account;
 use local_darimaa\external\preview_enrolment;
+use local_darimaa\local\applicant_timeline;
+use local_darimaa\local\applicants;
 use local_darimaa\local\link_manager;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -71,15 +73,19 @@ final class provider_test extends provider_testcase {
         $this->assertEqualsCanonicalizing(
             [
                 'local_darimaa_links', 'local_darimaa_qbatch', 'local_darimaa_qdraft', 'bot', 'chatapps', 'aiservice',
-                'core_message', 'core_ai', 'core_question',
+                'core_message', 'core_ai', 'core_question', 'local_darimaa_applicant', 'local_darimaa_appscore',
+                'local_darimaa_appnote', 'core_files',
             ],
             array_keys($items)
         );
 
-        // The question tables: every column except the ids and the links between records.
+        // The question and admission tables: every column except the ids and the links between records.
         $notdeclared = [
             'local_darimaa_qbatch' => ['id', 'categoryid', 'quizcmid'],
             'local_darimaa_qdraft' => ['id', 'batchid', 'twinof', 'sortorder', 'qtype', 'questionid'],
+            'local_darimaa_applicant' => ['id'],
+            'local_darimaa_appscore' => ['id', 'applicantid', 'sortorder'],
+            'local_darimaa_appnote' => ['id', 'applicantid'],
         ];
         foreach ($notdeclared as $table => $left) {
             $this->assertInstanceOf(database_table::class, $items[$table]);
@@ -272,5 +278,63 @@ final class provider_test extends provider_testcase {
         provider::delete_data_for_all_users_in_context($context);
         $this->assertSame(0, $DB->count_records('local_darimaa_qbatch'));
         $this->assertSame(0, $DB->count_records('local_darimaa_qdraft'));
+    }
+
+    /**
+     * The notes of admissions staff are found and exported in the system context, and deleting a staff
+     * member takes them off their notes without deleting the invented applicant's timeline.
+     */
+    public function test_admissions_staff(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator()->get_plugin_generator('local_darimaa');
+        $major = $generator->create_major(['name' => 'Tourism', 'shortname' => 'TOUR']);
+        $staff = $this->getDataGenerator()->create_user();
+        $other = $this->getDataGenerator()->create_user();
+        $nobody = $this->getDataGenerator()->create_user();
+        $context = \core\context\system::instance();
+
+        $applicant = $generator->create_applicant(['firstname' => 'Anu', 'lastname' => 'Boldova', 'majorid' => $major->id]);
+        $added = applicants::create(
+            (object) ['firstname' => 'Bat', 'lastname' => 'Dorjov', 'phone' => '0000 2222', 'majorid' => $major->id],
+            [],
+            applicants::SOURCE_STAFF,
+            (int) $staff->id
+        );
+        applicant_timeline::add_note($applicant->id, $staff->id, 'Will bring the certificate.', 'reached');
+        applicant_timeline::set_status($applicant->id, applicants::STATUS_CONTACTED, $staff->id);
+        applicant_timeline::add_note($applicant->id, $other->id, 'Called again.', 'noanswer');
+
+        $contexts = array_map('strval', provider::get_contexts_for_userid($staff->id)->get_contextids());
+        $this->assertContains((string) $context->id, $contexts);
+        $this->assertSame([], provider::get_contexts_for_userid($nobody->id)->get_contextids());
+        $userlist = new userlist($context, 'local_darimaa');
+        provider::get_users_in_context($userlist);
+        $this->assertEqualsCanonicalizing([$staff->id, $other->id], $userlist->get_userids());
+
+        $approved = new approved_contextlist($staff, 'local_darimaa', [$context->id]);
+        provider::export_user_data($approved);
+        $data = writer::with_context($context)->get_data([get_string('privacy:admissions', 'local_darimaa')]);
+        $this->assertCount(2, $data->notes);
+        $this->assertSame('Will bring the certificate.', $data->notes[0]->note);
+        $this->assertSame('reached', $data->notes[0]->contactresult);
+        $this->assertSame('contacted', $data->notes[1]->newvalue);
+        $this->assertSame($added, $data->applicantsadded[0]->applicant);
+        // The applicants are given by id only.
+        $this->assertStringNotContainsString('Boldova', json_encode($data));
+
+        provider::delete_data_for_user($approved);
+        $this->assertSame(0, $DB->count_records('local_darimaa_appnote', ['userid' => $staff->id]));
+        $this->assertSame(0, $DB->count_records('local_darimaa_applicant', ['createdby' => $staff->id]));
+        $this->assertSame(3, $DB->count_records('local_darimaa_appnote'));
+        $this->assertSame(1, $DB->count_records('local_darimaa_appnote', ['userid' => $other->id]));
+
+        provider::delete_data_for_users(new approved_userlist($context, 'local_darimaa', [$other->id]));
+        $this->assertSame(3, $DB->count_records('local_darimaa_appnote', ['userid' => 0]));
+
+        applicant_timeline::add_note($applicant->id, $staff->id, 'One more.');
+        provider::delete_data_for_all_users_in_context($context);
+        $this->assertSame(4, $DB->count_records('local_darimaa_appnote', ['userid' => 0]));
+        $this->assertSame(2, $DB->count_records('local_darimaa_applicant'));
     }
 }

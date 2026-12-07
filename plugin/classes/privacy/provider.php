@@ -32,6 +32,9 @@ use core_privacy\local\request\writer;
  * stored by the Moodle messaging system and the event log. The reports for teachers
  * store nothing: they read course and quiz data and send it to the bot.
  *
+ * Admission applicants are not Moodle users, so their data has no user to export it for. Admissions
+ * staff are users: the notes they write and the applicants they add are theirs, in the system context.
+ *
  * @package    local_darimaa
  * @copyright  2026 Khuygbaatar Ochirkhuyag
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -117,6 +120,39 @@ class provider implements
             'timemodified' => 'privacy:metadata:qdraft:timemodified',
         ], 'privacy:metadata:qdraft');
 
+        // Admission applicants. They are not Moodle users; staff user ids are kept with the notes they write.
+        $collection->add_database_table('local_darimaa_applicant', [
+            'admissionyear' => 'privacy:metadata:applicant:admissionyear',
+            'majorid' => 'privacy:metadata:applicant:majorid',
+            'lastname' => 'privacy:metadata:applicant:lastname',
+            'firstname' => 'privacy:metadata:applicant:firstname',
+            'phone' => 'privacy:metadata:applicant:phone',
+            'email' => 'privacy:metadata:applicant:email',
+            'school' => 'privacy:metadata:applicant:school',
+            'city' => 'privacy:metadata:applicant:city',
+            'status' => 'privacy:metadata:applicant:status',
+            'chance' => 'privacy:metadata:applicant:chance',
+            'source' => 'privacy:metadata:applicant:source',
+            'consent' => 'privacy:metadata:applicant:consent',
+            'createdby' => 'privacy:metadata:applicant:createdby',
+            'timecreated' => 'privacy:metadata:applicant:timecreated',
+            'timemodified' => 'privacy:metadata:applicant:timemodified',
+        ], 'privacy:metadata:applicant');
+        $collection->add_database_table('local_darimaa_appscore', [
+            'subject' => 'privacy:metadata:appscore:subject',
+            'score' => 'privacy:metadata:appscore:score',
+        ], 'privacy:metadata:appscore');
+        $collection->add_database_table('local_darimaa_appnote', [
+            'userid' => 'privacy:metadata:appnote:userid',
+            'type' => 'privacy:metadata:appnote:type',
+            'contactresult' => 'privacy:metadata:appnote:contactresult',
+            'oldvalue' => 'privacy:metadata:appnote:oldvalue',
+            'newvalue' => 'privacy:metadata:appnote:newvalue',
+            'note' => 'privacy:metadata:appnote:note',
+            'timecreated' => 'privacy:metadata:appnote:timecreated',
+        ], 'privacy:metadata:appnote');
+        $collection->add_subsystem_link('core_files', [], 'privacy:metadata:corefiles');
+
         $collection->add_subsystem_link('core_message', [], 'privacy:metadata:coremessage');
         $collection->add_subsystem_link('core_ai', [], 'privacy:metadata:coreai');
         $collection->add_subsystem_link('core_question', [], 'privacy:metadata:corequestion');
@@ -146,6 +182,9 @@ class provider implements
               WHERE b.userid = :userid",
             ['contextlevel' => CONTEXT_COURSE, 'userid' => $userid]
         );
+        if (self::is_admissions_staff($userid)) {
+            $contextlist->add_system_context();
+        }
         return $contextlist;
     }
 
@@ -156,6 +195,11 @@ class provider implements
      */
     public static function get_users_in_context(userlist $userlist): void {
         $context = $userlist->get_context();
+        if ($context instanceof \core\context\system) {
+            $userlist->add_from_sql('userid', 'SELECT userid FROM {local_darimaa_appnote} WHERE userid <> 0', []);
+            $userlist->add_from_sql('createdby', 'SELECT createdby FROM {local_darimaa_applicant} WHERE createdby <> 0', []);
+            return;
+        }
         if ($context instanceof \core\context\course) {
             $userlist->add_from_sql(
                 'userid',
@@ -186,6 +230,10 @@ class provider implements
         foreach ($contextlist->get_contexts() as $context) {
             if ($context instanceof \core\context\course) {
                 self::export_question_drafts($context, $userid);
+                continue;
+            }
+            if ($context instanceof \core\context\system) {
+                self::export_admissions_work($context, $userid);
                 continue;
             }
             if (!$context instanceof \core\context\user || (int) $context->instanceid !== $userid) {
@@ -224,6 +272,11 @@ class provider implements
         if ($context instanceof \core\context\course) {
             self::delete_batches('courseid = :courseid', ['courseid' => $context->instanceid]);
         }
+        if ($context instanceof \core\context\system) {
+            // The applicants are not users: their records stay, without the staff members.
+            $DB->set_field_select('local_darimaa_appnote', 'userid', 0, 'userid <> 0');
+            $DB->set_field_select('local_darimaa_applicant', 'createdby', 0, 'createdby <> 0');
+        }
     }
 
     /**
@@ -245,6 +298,9 @@ class provider implements
                     ['courseid' => $context->instanceid, 'userid' => $userid]
                 );
             }
+            if ($context instanceof \core\context\system) {
+                self::forget_admissions_staff([$userid]);
+            }
         }
     }
 
@@ -264,6 +320,72 @@ class provider implements
             [$insql, $params] = $DB->get_in_or_equal($userlist->get_userids(), SQL_PARAMS_NAMED);
             self::delete_batches("courseid = :courseid AND userid $insql", $params + ['courseid' => $context->instanceid]);
         }
+        if ($context instanceof \core\context\system && $userlist->get_userids()) {
+            self::forget_admissions_staff($userlist->get_userids());
+        }
+    }
+
+    /**
+     * Whether a user wrote to the timeline of an applicant or added one.
+     *
+     * @param int $userid The user.
+     * @return bool
+     */
+    private static function is_admissions_staff(int $userid): bool {
+        global $DB;
+        return $DB->record_exists('local_darimaa_appnote', ['userid' => $userid]) ||
+            $DB->record_exists('local_darimaa_applicant', ['createdby' => $userid]);
+    }
+
+    /**
+     * Exports what a staff member wrote about applicants and which applicants they added. The applicants
+     * are given by id only: their data is not the staff member's.
+     *
+     * @param \core\context\system $context The system context.
+     * @param int $userid The staff member.
+     */
+    private static function export_admissions_work(\core\context\system $context, int $userid): void {
+        global $DB;
+
+        $notes = [];
+        foreach ($DB->get_records('local_darimaa_appnote', ['userid' => $userid], 'timecreated, id') as $note) {
+            $notes[] = (object) [
+                'applicant' => (int) $note->applicantid,
+                'type' => $note->type,
+                'contactresult' => (string) $note->contactresult,
+                'oldvalue' => (string) $note->oldvalue,
+                'newvalue' => (string) $note->newvalue,
+                'note' => (string) $note->note,
+                'timecreated' => transform::datetime($note->timecreated),
+            ];
+        }
+        $added = [];
+        foreach ($DB->get_records('local_darimaa_applicant', ['createdby' => $userid], 'id', 'id, timecreated') as $applicant) {
+            $added[] = (object) [
+                'applicant' => (int) $applicant->id,
+                'timecreated' => transform::datetime($applicant->timecreated),
+            ];
+        }
+        if ($notes || $added) {
+            writer::with_context($context)->export_data(
+                [get_string('privacy:admissions', 'local_darimaa')],
+                (object) ['notes' => $notes, 'applicantsadded' => $added]
+            );
+        }
+    }
+
+    /**
+     * Takes staff members off the notes they wrote and the applicants they added. The notes stay:
+     * they are the record of the applicant, not of the staff member.
+     *
+     * @param int[] $userids The staff members.
+     */
+    private static function forget_admissions_staff(array $userids): void {
+        global $DB;
+
+        [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
+        $DB->set_field_select('local_darimaa_appnote', 'userid', 0, "userid $insql", $params);
+        $DB->set_field_select('local_darimaa_applicant', 'createdby', 0, "createdby $insql", $params);
     }
 
     /**
