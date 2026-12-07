@@ -44,9 +44,11 @@ if (!$configfile || !is_readable($configfile)) {
 require($configfile);
 require_once($CFG->libdir . '/clilib.php');
 require_once(__DIR__ . '/demolib.php');
+require_once(__DIR__ . '/applicantslib.php');
 
 [$options, $unrecognised] = cli_get_params([
     'config' => '',
+    'applicants' => false,
     'confirm' => false,
     'delete' => false,
     'help' => false,
@@ -65,16 +67,65 @@ Options:
   --config=PATH   Path of Moodle's config.php (needed)
   --confirm       Really create (or, with --delete, really delete). Without it nothing changes
   --delete        Delete the demo course and the demo users that this script created
+  --applicants    Work on the demo applicants of the admission instead of the demo course
   -h, --help      Show this help
 
 The course has one teacher, " . darimaa_demo::STUDENTS . " students in two groups, three assignments and two quizzes.
 Everything is invented. The students cannot log in. The teacher's password is printed once.
+
+With --applicants: " . darimaa_demo_applicants::APPLICANTS . " invented applicants in " .
+        count(darimaa_demo_applicants::MAJORS) . " invented majors, with
+statuses, chances, notes and exam scores. Nobody gets a Moodle account.
 ");
     exit(0);
 }
 
 cli_writeln('Moodle site: ' . $CFG->wwwroot);
 \core\session\manager::set_user(get_admin());
+
+if ($options['applicants']) {
+    if ($options['delete']) {
+        if (!darimaa_demo_applicants::manifest()) {
+            cli_error('This script has not created demo applicants on this site. Nothing was deleted.');
+        }
+        cli_writeln('To delete: the demo applicants and the majors whose short names start with ' .
+            darimaa_demo_applicants::MAJOR_PREFIX . '.');
+        if (!$options['confirm']) {
+            cli_writeln('Nothing was deleted. Run again with --applicants --delete --confirm to delete them.');
+            exit(1);
+        }
+        $result = darimaa_demo_applicants::delete();
+        foreach ($result['deleted'] as $line) {
+            cli_writeln('Deleted: ' . $line);
+        }
+        foreach ($result['skipped'] as $line) {
+            cli_writeln('Left alone: ' . $line);
+        }
+        exit($result['skipped'] ? 1 : 0);
+    }
+
+    $blockers = darimaa_demo_applicants::blockers();
+    if ($blockers) {
+        foreach ($blockers as $reason) {
+            cli_writeln('Cannot create the demo applicants: ' . $reason);
+        }
+        cli_error('Nothing was changed. To start again, first run this script with --applicants --delete --confirm.');
+    }
+    cli_writeln('To create: ' . darimaa_demo_applicants::APPLICANTS . ' invented applicants in ' .
+        count(darimaa_demo_applicants::MAJORS) . ' invented majors.');
+    if (!$options['confirm']) {
+        cli_writeln('Nothing was created. Run again with --applicants --confirm to create them on this site.');
+        exit(1);
+    }
+    $result = darimaa_demo_applicants::create((int) get_admin()->id);
+    cli_writeln('');
+    cli_writeln('Created the demo applicants: ' . (new \core\url('/local/darimaa/applicants.php'))->out(false));
+    foreach ($result as $what => $count) {
+        cli_writeln('  ' . $what . ': ' . $count);
+    }
+    cli_writeln('To remove them again, run this script with --applicants --delete --confirm.');
+    exit(0);
+}
 
 if ($options['delete']) {
     $manifest = darimaa_demo::manifest();

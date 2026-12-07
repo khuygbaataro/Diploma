@@ -202,6 +202,24 @@ sudo -u www-data php ~/darimaa-demo/check_demo_course.php --config=/var/www/mood
 
 Moodle хэрэглэгчийг бүр мөсөн арилгадаггүй, «устгасан» гэж тэмдэглэдэг. Мөн хичээл үүсгэсэн, устгасан тухай Moodle-ийн өөрийн логийн бичлэг үлдэнэ. Энэ бол Moodle-ийн ердийн ажиллагаа.
 
+### Демо элсэгчид (элсэлт)
+
+Элсэлтийн хуудсуудыг үзүүлэхийн тулд 3 зохиомол мэргэжилд 40 зохиомол элсэгч үүсгэнэ. Тэдний утас `0000`-ээр эхэлнэ, имэйл нь `example.invalid`, Moodle-ийн хэрэглэгч үүсэхгүй. plugin 0.11.0 буюу түүнээс хойшхи хувилбар хэрэгтэй.
+
+```bash
+sudo -u www-data php ~/darimaa-demo/create_demo_course.php --config=/var/www/moodle/config.php --applicants --confirm
+sudo -u www-data php ~/darimaa-demo/check_demo_course.php --config=/var/www/moodle/config.php --applicants
+```
+
+*Site administration > Admissions > Applicants* хуудсанд элсэгчид, тоо, шүүлтүүр харагдана. Устгах:
+
+```bash
+sudo -u www-data php ~/darimaa-demo/create_demo_course.php --config=/var/www/moodle/config.php --applicants --delete --confirm
+sudo -u www-data php ~/darimaa-demo/check_demo_course.php --config=/var/www/moodle/config.php --applicants --gone
+```
+
+Скрипт зөвхөн өөрийн үүсгэсэн элсэгч, `DEMO26-` гэж эхэлсэн мэргэжлийг устгана.
+
 ## 10. Асуудал гарвал
 
 - **Скрипт `Give the path of Moodle's config.php` гэвэл** `--config=` хойно `config.php` файлын бүтэн замыг бичнэ.

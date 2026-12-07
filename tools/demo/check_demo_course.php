@@ -45,10 +45,12 @@ if (!$configfile || !is_readable($configfile)) {
 require($configfile);
 require_once($CFG->libdir . '/clilib.php');
 require_once(__DIR__ . '/demolib.php');
+require_once(__DIR__ . '/applicantslib.php');
 require_once($CFG->dirroot . '/mod/assign/locallib.php');
 
 [$options, $unrecognised] = cli_get_params([
     'config' => '',
+    'applicants' => false,
     'gone' => false,
     'help' => false,
 ], [
@@ -65,6 +67,7 @@ if ($options['help']) {
 Options:
   --config=PATH   Path of Moodle's config.php (needed)
   --gone          Check that the demo course and the demo users are no longer there
+  --applicants    Check the demo applicants of the admission instead (with --gone: that they are gone)
   -h, --help      Show this help
 ");
     exit(0);
@@ -80,6 +83,65 @@ $check = static function (string $what, bool $ok, string $found = '') use (&$fai
     }
     cli_writeln(($ok ? 'OK    ' : 'WRONG ') . $what . ($found === '' ? '' : ' (' . $found . ')'));
 };
+
+if ($options['applicants']) {
+    $manifest = darimaa_demo_applicants::manifest();
+    [$insql, $params] = $DB->get_in_or_equal(array_keys(darimaa_demo_applicants::MAJORS));
+    $majorids = $DB->get_fieldset_select('local_darimaa_major', 'id', "shortname $insql", $params);
+    $phonelike = $DB->sql_like('phone', ':phone');
+    $demoapplicants = $DB->count_records_select('local_darimaa_applicant', $phonelike, [
+        'phone' => $DB->sql_like_escape(darimaa_demo_applicants::PHONE_PREFIX) . '%',
+    ]);
+
+    if ($options['gone']) {
+        $check('the script remembers no demo applicants', $manifest === null);
+        $check('no demo major is left', !$majorids, count($majorids) . ' found');
+        $check('no demo applicant is left', $demoapplicants === 0, $demoapplicants . ' found');
+        cli_writeln($failed ? 'The demo applicants are not completely gone.' : 'The demo applicants are gone.');
+        exit($failed ? 1 : 0);
+    }
+    if (!$manifest) {
+        cli_error('There are no demo applicants on this site. Create them first with create_demo_course.php --applicants.');
+    }
+
+    $expected = darimaa_demo_applicants::APPLICANTS;
+    $check('there are ' . count(darimaa_demo_applicants::MAJORS) . ' demo majors', count($majorids) === 3);
+    $check('there are ' . $expected . ' demo applicants', $demoapplicants === $expected, $demoapplicants . ' found');
+
+    // The list and the counts, as admissions staff get them.
+    $year = \local_darimaa\local\admissions::year();
+    $counts = \local_darimaa\local\applicant_list::get_counts($year);
+    $statuses = array_filter($counts['status']);
+    $check('the applicants have 4 different statuses', count($statuses) === 4, json_encode($statuses));
+    $check('nobody is confirmed', empty($counts['status']['confirmed']));
+    $bymajor = array_intersect_key($counts['major'], array_flip($majorids));
+    $check('every demo major has applicants', count(array_filter($bymajor)) === 3, json_encode($bymajor));
+
+    $filters = \local_darimaa\local\applicant_list::clean_filters(['year' => $year]);
+    $total = 0;
+    foreach (['high', 'medium', 'low', \local_darimaa\local\applicant_list::CHANCE_NONE] as $chance) {
+        $found = \local_darimaa\local\applicant_list::get_page(['chance' => $chance] + $filters)['total'];
+        $check('some applicants have the chance "' . $chance . '"', $found > 0, (string) $found);
+        $total += $found;
+    }
+    $check('the chances add up', $total >= $expected, (string) $total);
+    $search = \local_darimaa\local\applicant_list::get_page(['search' => '0000 0007'] + $filters);
+    $check('the phone search finds one applicant', $search['total'] === 1, (string) $search['total']);
+
+    [$insql, $params] = $DB->get_in_or_equal($manifest['applicantids']);
+    $notes = $DB->count_records_select('local_darimaa_appnote', "applicantid $insql AND type = 'note'", $params);
+    $changes = $DB->count_records_select('local_darimaa_appnote', "applicantid $insql AND type <> 'note'", $params);
+    $scores = $DB->count_records_select('local_darimaa_appscore', "applicantid $insql", $params);
+    $check('staff wrote notes', $notes > 0, (string) $notes);
+    $check('the changes of status and chance are in the timelines', $changes > 0, (string) $changes);
+    $check('the applicants gave exam scores', $scores > 0, (string) $scores);
+
+    $rows = \local_darimaa\local\applicant_list::get_export_rows($filters);
+    $check('the download has every applicant of the year', count($rows) >= $expected, (string) count($rows));
+
+    cli_writeln($failed ? $failed . ' checks failed.' : 'All checks passed.');
+    exit($failed ? 1 : 0);
+}
 
 $manifest = darimaa_demo::manifest();
 

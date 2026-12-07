@@ -128,7 +128,7 @@ jobs:
 
       # The demo course scripts are not part of the plugin. They are tried on a normal site
       # database: create, check, a second create that must be refused, delete, check it is gone.
-      - name: Demo course (create, check, delete)
+      - name: Demo course and demo applicants (create, check, delete)
         if: ${{ !cancelled() }}
         run: |
           admin=$(ls -d moodle/public/admin moodle/admin 2>/dev/null | head -n 1)
@@ -149,6 +149,15 @@ jobs:
           php $demo/check_demo_course.php --config=$config
           php $demo/create_demo_course.php --config=$config --delete --confirm
           php $demo/check_demo_course.php --config=$config --gone
+          # The demo applicants of the admission: create, check, a refused second run, delete, gone.
+          php $demo/create_demo_course.php --config=$config --applicants --confirm
+          php $demo/check_demo_course.php --config=$config --applicants
+          if php $demo/create_demo_course.php --config=$config --applicants --confirm; then
+            echo "The second run should have been refused."
+            exit 1
+          fi
+          php $demo/create_demo_course.php --config=$config --applicants --delete --confirm
+          php $demo/check_demo_course.php --config=$config --applicants --gone
 
       - name: Mark cancelled jobs as failed.
         if: ${{ cancelled() }}
