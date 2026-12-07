@@ -124,3 +124,32 @@ function local_darimaa_extend_navigation_user_settings(
         );
     }
 }
+
+/**
+ * Sends the exam certificate of an applicant to admissions staff, always as a download.
+ *
+ * @param stdClass $course The course (the site).
+ * @param stdClass|null $cm Not used.
+ * @param context $context The context of the file.
+ * @param string $filearea The file area.
+ * @param array $args The item id and the file path.
+ * @param bool $forcedownload Not used: the file is always downloaded.
+ * @param array $options Sending options.
+ * @return bool False when the file is not one of the plugin's.
+ */
+function local_darimaa_pluginfile($course, $cm, $context, $filearea, $args, $forcedownload, array $options = []): bool {
+    if ($context->contextlevel !== CONTEXT_SYSTEM || $filearea !== \local_darimaa\local\applicants::FILEAREA) {
+        return false;
+    }
+    \local_darimaa\local\admissions::require_manage();
+
+    $itemid = (int) array_shift($args);
+    $filename = (string) array_pop($args);
+    $filepath = $args ? '/' . implode('/', $args) . '/' : '/';
+    $file = get_file_storage()->get_file($context->id, 'local_darimaa', $filearea, $itemid, $filepath, $filename);
+    if (!$file || $file->is_directory()) {
+        return false;
+    }
+    send_stored_file($file, 0, 0, true, $options);
+    return true;
+}

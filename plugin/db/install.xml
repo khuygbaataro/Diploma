@@ -137,5 +137,23 @@
         <KEY NAME="applicantid" TYPE="foreign" FIELDS="applicantid" REFTABLE="local_darimaa_applicant" REFFIELDS="id"/>
       </KEYS>
     </TABLE>
+    <TABLE NAME="local_darimaa_appnote" COMMENT="The timeline of an applicant: notes of staff, and every change of the status or the chance">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="applicantid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The staff member, 0 when not known any more"/>
+        <FIELD NAME="type" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="note" SEQUENCE="false" COMMENT="note, status or chance"/>
+        <FIELD NAME="contactresult" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="For a note about a call: reached, noanswer or callback"/>
+        <FIELD NAME="oldvalue" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="For a change: the status or chance before"/>
+        <FIELD NAME="newvalue" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="For a change: the status or chance after"/>
+        <FIELD NAME="note" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="What staff wrote"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="applicantid" TYPE="foreign" FIELDS="applicantid" REFTABLE="local_darimaa_applicant" REFFIELDS="id"/>
+        <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+    </TABLE>
   </TABLES>
 </XMLDB>

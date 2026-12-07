@@ -36,7 +36,7 @@ admin_externalpage_setup('local_darimaa_applicants', '', null, $url);
 admissions::require_manage();
 
 $applicant = $id ? applicants::get($id) : null;
-$returnurl = new \core\url('/local/darimaa/applicants.php');
+$returnurl = $id ? new \core\url('/local/darimaa/applicant.php', ['id' => $id]) : new \core\url('/local/darimaa/applicants.php');
 
 $form = new apply_form($url, ['staff' => true]);
 if ($applicant) {
@@ -64,7 +64,7 @@ if ($data = $form->get_data()) {
         applicants::store_certificate($id, $certificate['path'], $certificate['name']);
     }
     redirect(
-        $returnurl,
+        new \core\url('/local/darimaa/applicant.php', ['id' => $id]),
         get_string('applicant_saved', 'local_darimaa'),
         null,
         notification::NOTIFY_SUCCESS

@@ -93,7 +93,8 @@ foreach (applicant_list::get_years() as $year) {
 }
 $form = $select('year', $years, $filters['year'], get_string('admissionyear', 'local_darimaa'));
 $form .= $select('majorid', [0 => get_string('all')] + $majors, $filters['majorid'], get_string('major', 'local_darimaa'));
-$form .= $select('status', ['' => get_string('all')] + $statuses, $filters['status'], get_string('applicant_status', 'local_darimaa'));
+$statusoptions = ['' => get_string('all')] + $statuses;
+$form .= $select('status', $statusoptions, $filters['status'], get_string('applicant_status', 'local_darimaa'));
 $chanceoptions = ['' => get_string('all')] + array_slice($chances, 1, null, true) +
     [applicant_list::CHANCE_NONE => $chances['']];
 $form .= $select('chance', $chanceoptions, $filters['chance'], get_string('applicant_chance', 'local_darimaa'));
@@ -140,7 +141,7 @@ if (!$result['rows']) {
             $row->scores
         );
         $table->data[] = [
-            html_writer::link(new \core\url('/local/darimaa/applicant_edit.php', ['id' => $row->id]), applicants::name($row)),
+            html_writer::link(new \core\url('/local/darimaa/applicant.php', ['id' => $row->id]), applicants::name($row)),
             s($row->phone),
             format_string($row->majorname, true, ['context' => \core\context\system::instance()]),
             implode(html_writer::empty_tag('br'), $scores),
