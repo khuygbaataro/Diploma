@@ -122,6 +122,61 @@ class applicants {
     }
 
     /**
+     * Changes the fields and the exam results of an applicant, as staff corrected them.
+     *
+     * @param int $id The applicant.
+     * @param \stdClass $data The fields of {@see self::FIELDS}.
+     * @param array[] $scores The exam results: subject and score.
+     */
+    public static function update(int $id, \stdClass $data, array $scores): void {
+        global $DB;
+
+        $record = self::clean($data);
+        $record->id = self::get($id)->id;
+        $record->timemodified = time();
+        $transaction = $DB->start_delegated_transaction();
+        $DB->update_record(self::TABLE, $record);
+        self::save_scores($id, $scores);
+        $transaction->allow_commit();
+    }
+
+    /**
+     * Returns the full name of an applicant, last name first, ready to show.
+     *
+     * @param \stdClass $applicant The applicant.
+     * @return string
+     */
+    public static function name(\stdClass $applicant): string {
+        return s(trim($applicant->lastname . ' ' . $applicant->firstname));
+    }
+
+    /**
+     * Returns the names of the statuses.
+     *
+     * @return string[] Keyed by status.
+     */
+    public static function status_names(): array {
+        $names = [];
+        foreach (self::STATUSES as $status) {
+            $names[$status] = get_string('applicant_status_' . $status, 'local_darimaa');
+        }
+        return $names;
+    }
+
+    /**
+     * Returns the names of the chances, with '' for not set.
+     *
+     * @return string[] Keyed by chance.
+     */
+    public static function chance_names(): array {
+        $names = ['' => get_string('applicant_chance_none', 'local_darimaa')];
+        foreach (self::CHANCES as $chance) {
+            $names[$chance] = get_string('applicant_chance_' . $chance, 'local_darimaa');
+        }
+        return $names;
+    }
+
+    /**
      * Takes the public form of a visitor: checks that admissions are open, the hidden field and the
      * hourly limit, then adds the applicant and stores the certificate.
      *

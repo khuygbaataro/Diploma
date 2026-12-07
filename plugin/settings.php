@@ -27,6 +27,12 @@ defined('MOODLE_INTERNAL') || die();
 // The admissions pages have their own place in the site administration, so that admissions staff,
 // who may not manage the site, can reach the pages their capability allows.
 $ADMIN->add('root', new admin_category('local_darimaa_admissions', new lang_string('admissions', 'local_darimaa')));
+$ADMIN->add('local_darimaa_admissions', new admin_externalpage(
+    'local_darimaa_applicants',
+    new lang_string('applicants', 'local_darimaa'),
+    new \core\url('/local/darimaa/applicants.php'),
+    'local/darimaa:manageadmissions'
+));
 
 if ($hassiteconfig) {
     $ADMIN->add('local_darimaa_admissions', new admin_externalpage(

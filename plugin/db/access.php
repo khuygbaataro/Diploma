@@ -47,6 +47,17 @@ $capabilities = [
         ],
     ],
 
+    // Admissions staff: the applicant list, the applicant pages, notes, statuses and the download
+    // of the list. Applicants' names, phone numbers and exam scores are personal data.
+    'local/darimaa:manageadmissions' => [
+        'riskbitmask' => RISK_PERSONAL,
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_SYSTEM,
+        'archetypes' => [
+            'manager' => CAP_ALLOW,
+        ],
+    ],
+
     // Only for the service account of the assistant bot. No role gets it by default:
     // it can read the deadlines of linked users and send reminders in their name.
     'local/darimaa:botaccess' => [

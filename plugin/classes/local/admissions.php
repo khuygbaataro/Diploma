@@ -80,6 +80,29 @@ class admissions {
     }
 
     /**
+     * Whether a user may work with applicants.
+     *
+     * @param \stdClass|int|null $user The user, or null for the current one.
+     * @return bool
+     */
+    public static function can_manage($user = null): bool {
+        if ($user === null && (!isloggedin() || isguestuser())) {
+            return false;
+        }
+        return has_capability('local/darimaa:manageadmissions', \core\context\system::instance(), $user);
+    }
+
+    /**
+     * Stops unless the current user is logged in and may work with applicants.
+     *
+     * @throws \core\exception\required_capability_exception
+     */
+    public static function require_manage(): void {
+        require_login(null, false);
+        require_capability('local/darimaa:manageadmissions', \core\context\system::instance());
+    }
+
+    /**
      * The text next to the consent tick box.
      *
      * @return string Plain text.
