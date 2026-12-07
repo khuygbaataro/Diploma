@@ -23,7 +23,19 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+$string['admissionconsent'] = 'Consent text';
+$string['admissionconsent_default'] = 'I agree that the school keeps the answers of this form and my attached exam score certificate for the admission, and that admissions staff contact me by phone or email.';
+$string['admissionconsent_desc'] = 'Shown next to the tick box that applicants must tick to send the form.';
+$string['admissionintro'] = 'Form introduction';
+$string['admissionintro_desc'] = 'Shown above the admission form, for example the dates of the admission and what to prepare.';
+$string['admissionmaxmb'] = 'Largest attachment (MB)';
+$string['admissionmaxmb_desc'] = 'The largest exam score certificate an applicant can attach to the form.';
 $string['admissions'] = 'Admissions';
+$string['admissionsettings'] = 'Admission settings';
+$string['admissionsopen'] = 'Admissions open';
+$string['admissionsopen_desc'] = 'While this is ticked, anybody can send the admission form, without logging in.';
+$string['admissionyear'] = 'Admission year';
+$string['admissionyear_desc'] = 'The year of the current admission, for example 2026. New applicants belong to this year.';
 $string['anonymous'] = 'Anonymous submissions';
 $string['app_messenger'] = 'Messenger';
 $string['app_telegram'] = 'Telegram';

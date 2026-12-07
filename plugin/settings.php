@@ -35,6 +35,46 @@ if ($hassiteconfig) {
         new \core\url('/local/darimaa/majors.php')
     ));
 
+    $admission = new admin_settingpage('local_darimaa_admission', new lang_string('admissionsettings', 'local_darimaa'));
+    $ADMIN->add('local_darimaa_admissions', $admission);
+    if ($ADMIN->fulltree) {
+        $admission->add(new admin_setting_configcheckbox(
+            'local_darimaa/admissionsopen',
+            new lang_string('admissionsopen', 'local_darimaa'),
+            new lang_string('admissionsopen_desc', 'local_darimaa'),
+            0
+        ));
+        $admission->add(new admin_setting_configtext(
+            'local_darimaa/admissionyear',
+            new lang_string('admissionyear', 'local_darimaa'),
+            new lang_string('admissionyear_desc', 'local_darimaa'),
+            \local_darimaa\local\admissions::default_year(),
+            PARAM_INT,
+            6
+        ));
+        $admission->add(new admin_setting_confightmleditor(
+            'local_darimaa/admissionintro',
+            new lang_string('admissionintro', 'local_darimaa'),
+            new lang_string('admissionintro_desc', 'local_darimaa'),
+            ''
+        ));
+        $admission->add(new admin_setting_configtextarea(
+            'local_darimaa/admissionconsent',
+            new lang_string('admissionconsent', 'local_darimaa'),
+            new lang_string('admissionconsent_desc', 'local_darimaa'),
+            get_string('admissionconsent_default', 'local_darimaa'),
+            PARAM_TEXT
+        ));
+        $admission->add(new admin_setting_configtext(
+            'local_darimaa/admissionmaxmb',
+            new lang_string('admissionmaxmb', 'local_darimaa'),
+            new lang_string('admissionmaxmb_desc', 'local_darimaa'),
+            \local_darimaa\local\admissions::DEFAULT_MAX_MB,
+            PARAM_INT,
+            4
+        ));
+    }
+
     $settings = new admin_settingpage('local_darimaa', new lang_string('pluginname', 'local_darimaa'));
     $ADMIN->add('localplugins', $settings);
 
