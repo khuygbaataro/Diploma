@@ -45,6 +45,10 @@ plugin's web service functions. The technical name of the plugin is `local_darim
   enrol many existing students at once from a list of student codes copied from Excel. The teacher
   sees who would be enrolled and confirms first; no account is created. See
   [Enrol students by code](#enrol-students-by-code).
+- **Admissions** (0.11): a public admission form without login, majors, and an applicant list for
+  admissions staff with statuses, the chance of enrolment, a timeline of notes and calls, and
+  email templates sent with one click. Applicants are not Moodle users; no account is created.
+  See [Admissions](#admissions).
 - **Reports for teachers** (0.3): three read-only web service functions for the bot. A linked
   teacher can get their courses and quizzes, the inactive students of a course, and the results of
   a quiz by topic. They send no messages and change nothing in Moodle. See
@@ -68,6 +72,7 @@ plugin's web service functions. The technical name of the plugin is `local_darim
 | --- | --- | --- |
 | `local/darimaa:sendreminders` | Teacher, Non-editing teacher, Manager | See missing submissions and send reminders |
 | `local/darimaa:botaccess` | None | Only for the assistant bot's service account |
+| `local/darimaa:manageadmissions` | Manager | Work with admission applicants and email templates |
 
 ## Settings
 
@@ -316,6 +321,9 @@ bot gets back the codes sorted by whether they can be enrolled, and the full nam
 who can be enrolled, and shows the teacher up to 15 of the names. It keeps the list in memory only
 until the teacher confirms or cancels, for at most 30 minutes.
 
+Admission applicants (0.11) are not Moodle users. See [Admissions](#admissions) for what is kept
+about them and how the Privacy API treats the notes of admissions staff.
+
 Reminders are delivered by the Moodle messaging system, which keeps its own records.
 
 ## Development
@@ -380,6 +388,45 @@ curl -s https://moodle.example.com/webservice/rest/server.php \
   -d channel=telegram -d externalid=CHAT-ACCOUNT-ID -d courseid=12 \
   --data-urlencode $'codes=sw26b001\nsw26b002'
 ```
+
+## Admissions
+
+People apply for admission on a public form, and admissions staff work through the applicants in
+Moodle. **Applicants are not Moodle users**: they have no account, and nothing here creates
+accounts or enrols anyone. The form keeps only the fields listed below; there is no national ID
+number and no score rule.
+
+1. *Site administration > Admissions > Majors* (site administrators): add the majors people can
+   apply for. Hide a major to take it off the form; a major with applicants cannot be deleted.
+2. *Site administration > Admissions > Admission settings*: the admission year, the introduction
+   above the form, the consent text next to the required tick box and the largest attachment
+   (5 MB by default). Tick *Admissions open* when the admission starts.
+3. Share the address of the form: `https://moodle.example.com/local/darimaa/apply.php`. Anybody
+   can send it without logging in while admissions are open: last name, first name, phone, email
+   (optional), school, city or aimag, major, up to 6 exam subjects with scores, and one PDF, JPG or
+   PNG certificate. The thank-you page shows nothing about anybody. Robots are kept out by
+   reCAPTCHA when the site has reCAPTCHA keys, by a hidden field and by a limit of 5 forms an hour
+   from one address.
+4. *Site administration > Admissions > Applicants*, for users with
+   `local/darimaa:manageadmissions` (managers by default; give the capability to an admissions
+   staff role in the system context): the counts by status and by major, filters, search on name or
+   phone, CSV or Excel download, and *Add an applicant* for walk-ins and calls.
+5. On an applicant's page, staff see the data and the certificate, correct the data, set the status
+   (new, contacted, approved, declined) and the chance of enrolment (high, medium, low), and add
+   notes with the result of a call (reached, no answer, call back later). The timeline shows who
+   did what and when; changes of the status and the chance are written to it by themselves.
+   "Confirmed" comes with the student accounts in a later version.
+6. *Site administration > Admissions > Email templates*: an email for every major, and one for the
+   other majors, with `{firstname}`, `{lastname}`, `{major}` and `{year}`. On the applicant's page
+   staff read the email filled in for the applicant and send it with *Send this email*; Moodle's
+   outgoing mail sends it from the no-reply address, and the timeline keeps the subject. Nothing is
+   sent by itself. Set up the site's outgoing mail (SMTP) first.
+
+The certificates are stored with the File API in the system context and only admissions staff can
+download them. Events and logs carry ids only. For the Privacy API, the applicant data is declared;
+the notes a staff member wrote and the applicants they added are exported for that staff member in
+the system context, and deleting the staff member's data takes their user id off the notes, which
+stay as the applicant's record.
 
 ## Third-party code
 

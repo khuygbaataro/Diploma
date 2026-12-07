@@ -1,5 +1,38 @@
 # Changes
 
+## 0.11.0 (2026-12-07)
+
+Admissions, part 1: people apply on a public form, and admissions staff work through the
+applicants in Moodle. Applicants are not Moodle users. Nothing creates accounts or enrols anyone.
+
+- Majors: site administrators add, edit, hide, order and delete the majors of the admission
+  (name, short name, optional student code prefix). A major with applicants can only be hidden.
+- Admission settings: admissions open (off by default), the admission year, the form introduction,
+  the consent text next to a required tick box, and the largest attachment (5 MB by default).
+- Public form `local/darimaa/apply.php`, without login and only while admissions are open: last
+  name, first name, phone, optional email, school, city or aimag, major, up to 6 exam subjects with
+  scores, one PDF, JPG or PNG certificate and the consent. The thank-you page shows nothing about
+  anybody. reCAPTCHA when the site has keys, a hidden field against robots, and at most 5 forms an
+  hour from one address. The certificate is kept by the File API in the system context and can
+  only be downloaded by admissions staff.
+- New capability `local/darimaa:manageadmissions` (managers by default) and the page
+  *Site administration > Admissions > Applicants*: counts by status and by major, filters by year,
+  major, status and chance, search on name or phone, pages of 50, CSV or Excel download, and
+  adding or correcting an applicant by hand.
+- Applicant page: the data, the exam results, the certificate, the status (new, contacted,
+  approved, declined; "confirmed" comes with the accounts in a later version), the chance of
+  enrolment (high, medium, low, not set) and a timeline of notes with the staff member, the time
+  and the result of the call. Changes of the status and the chance are written to it by themselves.
+- Email templates for every major, and one for the other majors, with `{firstname}`, `{lastname}`,
+  `{major}` and `{year}`. Staff read the filled-in email on the applicant page and send it with one
+  click through Moodle's outgoing mail; the timeline keeps the subject. Nothing is sent by itself.
+- New event `applicant_created` (ids and the source only). Privacy API: the applicant tables and
+  the certificate area are declared; the notes and applicants of a staff member are exported in
+  the system context, and deleting the staff member takes them off their notes.
+- Mongolian translation of every new string in `lang/mn`.
+- The demo script makes 40 invented applicants in 3 invented majors with `--applicants`, and
+  removes them with `--applicants --delete`.
+
 ## 0.10.1 (2026-12-07)
 
 - Enrolling students by code no longer reports an error when the students were enrolled but
