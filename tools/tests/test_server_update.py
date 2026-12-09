@@ -58,6 +58,8 @@ class ScriptRunTest(unittest.TestCase):
         write(self.src / "bot" / "requirements.txt", "httpx\n")
         write(self.src / "bot" / ".env.example", "MOODLE_TOKEN=paste-the-token-here\n")
         write(self.src / "plugin" / "version.php", "$plugin->release = '9.9.0';\n")
+        write(self.src / "sis" / "darimaa_sis" / "__init__.py", '__version__ = "8.8.8"\n')
+        write(self.src / "sis" / "requirements.txt", "fastapi\n")
 
         # The installed bot, with its settings and virtual environment.
         self.bot = self.work / "bot"
@@ -78,7 +80,8 @@ class ScriptRunTest(unittest.TestCase):
 
     def run_script(self) -> subprocess.CompletedProcess:
         env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}", DARIMAA_TEST="1",
-                   DARIMAA_SRC=str(self.src), DARIMAA_BOT_DIR=str(self.bot), MOODLE_DIR=str(self.moodle))
+                   DARIMAA_SRC=str(self.src), DARIMAA_BOT_DIR=str(self.bot), MOODLE_DIR=str(self.moodle),
+                   DARIMAA_SIS_DIR=str(self.work / "sis"))
         return subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True)
 
     def test_copies_bot_and_plugin_and_keeps_settings(self) -> None:
@@ -98,6 +101,27 @@ class ScriptRunTest(unittest.TestCase):
         self.assertIn("systemctl restart darimaa-bot", calls)
         self.assertIn(f"php {self.moodle}/admin/cli/upgrade.php --non-interactive", calls)
         self.assertIn(f"php {self.moodle}/admin/cli/purge_caches.php", calls)
+
+    def test_skips_the_student_information_system_when_not_installed(self) -> None:
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.work / "sis").exists())
+        self.assertNotIn("darimaa-sis", self.calls.read_text())
+
+    def test_updates_the_student_information_system_when_installed(self) -> None:
+        sis = self.work / "sis"
+        write(sis / ".env", "SIS_API_TOKEN=kept\n")
+        write(sis / "data.json", "{}\n")
+        write(sis / "venv" / "bin" / "pip", f'#!/bin/sh\necho "sispip $*" >> "{self.calls}"\n', executable=True)
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((sis / ".env").read_text(), "SIS_API_TOKEN=kept\n")
+        self.assertEqual((sis / "data.json").read_text(), "{}\n")
+        self.assertIn("8.8.8", (sis / "darimaa_sis" / "__init__.py").read_text())
+        calls = self.calls.read_text()
+        self.assertIn("sispip install --quiet -r", calls)
+        self.assertIn("systemctl restart darimaa-sis", calls)
+        self.assertIn("SIS: ", result.stdout)
 
     def test_moodle_5_0_layout(self) -> None:
         shutil.rmtree(self.moodle)

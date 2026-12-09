@@ -39,6 +39,9 @@ final class lang_mn_test extends \basic_testcase {
         '/^darimaa:manageadmissions$/',
         '/^eventapplicant/',
         '/^emailtemplate/',
+        '/^sis_/',
+        '/^darimaa:syncsis$/',
+        '/^eventsissynced$/',
     ];
 
     /**

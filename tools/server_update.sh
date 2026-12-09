@@ -6,13 +6,16 @@
 #
 # It pulls the newest code, copies bot/ to the bot folder (the .env file and the virtual
 # environment stay), installs the Python packages, restarts the bot, copies plugin/ into Moodle
-# and runs the Moodle upgrade. Paths can be changed with the variables below.
+# and runs the Moodle upgrade. The demo student information system (sis/) is updated the same
+# way, but only where it was installed. Paths can be changed with the variables below.
 set -euo pipefail
 
 SRC="${DARIMAA_SRC:-/opt/darimaa-src}"
 BOT_DIR="${DARIMAA_BOT_DIR:-/opt/darimaa-bot}"
 BOT_USER="${DARIMAA_BOT_USER:-darimaa}"
 BOT_SERVICE="${DARIMAA_BOT_SERVICE:-darimaa-bot}"
+SIS_DIR="${DARIMAA_SIS_DIR:-/opt/darimaa-sis}"
+SIS_SERVICE="${DARIMAA_SIS_SERVICE:-darimaa-sis}"
 MOODLE_DIR="${MOODLE_DIR:-/var/www/moodle}"
 WEB_USER="${MOODLE_WEB_USER:-www-data}"
 
@@ -61,6 +64,19 @@ rsync -a --delete \
 chown -R "$BOT_USER:$BOT_USER" "$BOT_DIR"
 systemctl restart "$BOT_SERVICE"
 
+# The demo student information system is optional: updated only where its environment exists.
+if [ -x "$SIS_DIR/venv/bin/pip" ]; then
+    say "Updating the student information system in $SIS_DIR"
+    rsync -a --delete \
+        --include '.env.example' \
+        --exclude '.env' --exclude '.env.*' --exclude 'venv/' --exclude '.venv/' \
+        --exclude '__pycache__/' --exclude '.pytest_cache/' --exclude 'data.json' \
+        "$SRC/sis/" "$SIS_DIR/"
+    "$SIS_DIR/venv/bin/pip" install --quiet -r "$SIS_DIR/requirements.txt"
+    chown -R "$BOT_USER:$BOT_USER" "$SIS_DIR"
+    systemctl restart "$SIS_SERVICE"
+fi
+
 say "Updating the Moodle plugin in $PLUGIN_DIR"
 owner="$(stat -c '%U:%G' "$WEB_ROOT/local")"
 rsync -a --delete "$SRC/plugin/" "$PLUGIN_DIR/"
@@ -72,3 +88,7 @@ say "Done"
 grep -o "release = '[^']*'" "$PLUGIN_DIR/version.php" | sed "s/release = /Plugin: /"
 grep -o '__version__ = "[^"]*"' "$BOT_DIR/darimaa_bot/__init__.py" | sed 's/__version__ = /Bot: /'
 systemctl is-active "$BOT_SERVICE"
+if [ -x "$SIS_DIR/venv/bin/pip" ]; then
+    grep -o '__version__ = "[^"]*"' "$SIS_DIR/darimaa_sis/__init__.py" | sed 's/__version__ = /SIS: /'
+    systemctl is-active "$SIS_SERVICE"
+fi

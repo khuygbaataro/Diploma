@@ -73,6 +73,7 @@ plugin's web service functions. The technical name of the plugin is `local_darim
 | `local/darimaa:sendreminders` | Teacher, Non-editing teacher, Manager | See missing submissions and send reminders |
 | `local/darimaa:botaccess` | None | Only for the assistant bot's service account |
 | `local/darimaa:manageadmissions` | Manager | Work with admission applicants and email templates |
+| `local/darimaa:syncsis` | Manager | Set up the courses of a semester from the student information system |
 
 ## Settings
 
@@ -427,6 +428,39 @@ download them. Events and logs carry ids only. For the Privacy API, the applican
 the notes a staff member wrote and the applicants they added are exported for that staff member in
 the system context, and deleting the staff member's data takes their user id off the notes, which
 stay as the applicant's record.
+
+## Courses from the student information system
+
+The training manager sets up a whole semester from the university's student information system
+(SIS) instead of creating courses, giving teachers rights and enrolling students by hand. A demo
+SIS with invented data is in `sis/` of the repository; its README describes the API. A real SIS
+works too when it answers the same two requests.
+
+1. *Site administration > Courses > Student information system* (site administrators): the address
+   of the SIS, its API token, the user field with the teacher codes (the student codes use the
+   *Student code field* above) and the category the semester categories go into. Moodle's cURL
+   security blocks `localhost`, so the SIS needs a public host name.
+2. *Site administration > Courses > Courses from the student information system*, for users with
+   `local/darimaa:syncsis` (managers by default): pick a semester and press *Check*. Moodle reads
+   its classes and shows what it would do, without changing anything: the courses to create, the
+   class groups, the teachers and students to enrol, and the people left out because they have no
+   account or their code belongs to several accounts.
+3. Press *Yes, make these changes in Moodle*. Moodle reads the semester again, and when the changes
+   are still the ones shown, it makes them all in one transaction:
+   - a course category for the semester (ID number `sis:{semester}`);
+   - one course for each subject and teacher (ID number `sis:{semester}:{subject}:{teacher}`),
+     hidden from students until the teacher shows it, with the dates of the semester. When a subject
+     has several teachers, the teacher's short name follows the subject name;
+   - a group for each class of the teacher in that course;
+   - manual enrolments: the teacher with the first *editingteacher* role, the students with the
+     student role, and the students in their class groups.
+
+   When the data changed in between, nothing is changed and the new preview is shown.
+
+Checking again later adds only what is new, for example a student who joined a class. Nothing is
+ever unenrolled or deleted, and no account is created. Moodle sends only the token to the SIS, no
+personal data. The names it gets back are shown on the preview and kept only in the courses and
+groups it creates; the event `sis_synced` carries the semester code and the numbers.
 
 ## Third-party code
 

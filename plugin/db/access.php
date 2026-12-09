@@ -58,6 +58,17 @@ $capabilities = [
         ],
     ],
 
+    // The training manager: sets up the courses of a semester from the student information system,
+    // with its teachers and students. It creates courses and enrols people on the whole site.
+    'local/darimaa:syncsis' => [
+        'riskbitmask' => RISK_PERSONAL | RISK_CONFIG,
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_SYSTEM,
+        'archetypes' => [
+            'manager' => CAP_ALLOW,
+        ],
+    ],
+
     // Only for the service account of the assistant bot. No role gets it by default:
     // it can read the deadlines of linked users and send reminders in their name.
     'local/darimaa:botaccess' => [

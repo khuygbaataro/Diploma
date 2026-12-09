@@ -62,9 +62,18 @@ class student_code {
      * @return string A key of {@see self::get_choices()}.
      */
     public static function get_field(): string {
+        return self::check_field((string) get_config('local_darimaa', 'studentcodefield'));
+    }
+
+    /**
+     * Returns a field choice when it still exists, otherwise the username.
+     *
+     * @param string $field A key of {@see self::get_choices()}, as stored in a setting.
+     * @return string The field, or {@see self::DEFAULT_FIELD}.
+     */
+    public static function check_field(string $field): string {
         global $DB;
 
-        $field = (string) get_config('local_darimaa', 'studentcodefield');
         if ($field === 'username' || $field === 'idnumber') {
             return $field;
         }

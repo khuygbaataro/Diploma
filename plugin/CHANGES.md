@@ -1,5 +1,24 @@
 # Changes
 
+## 0.12.0 (2026-12-10)
+
+Courses from the student information system: the training manager sets up a semester in Moodle
+from the university's student information system (SIS), after checking a preview.
+
+- New settings page *Site administration > Courses > Student information system*: the address and
+  the API token of the SIS, the user field with the teacher codes and the parent category.
+- New capability `local/darimaa:syncsis` (managers by default) and the page *Courses from the
+  student information system*: pick a semester, check what would change, then confirm.
+- One hidden course for each subject and teacher of the semester, in a category for the semester,
+  with a group for each class of the teacher. Teachers and students are enrolled with manual
+  enrolment and added to their groups. A second check adds only what is new; nothing is unenrolled
+  or deleted, and no account is created. People without an account are listed.
+- The changes are applied only when they match the preview (a fingerprint), in one transaction.
+- New event `sis_synced` with the semester code and the numbers.
+- The user lookup of *Enrol students by code* moved to a shared class, used by both.
+- A demo SIS (`sis/` in the repository, Python, FastAPI) with invented data, Mongolian pages for
+  semesters, timetables and classes, and the API Moodle reads.
+
 ## 0.11.0 (2026-12-07)
 
 Admissions, part 1: people apply on a public form, and admissions staff work through the

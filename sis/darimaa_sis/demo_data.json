@@ -1,0 +1,477 @@
+{
+ "semesters": [
+  {
+   "code": "2026-1",
+   "name": "2026–2027 оны хичээлийн жил, намар",
+   "startdate": "2026-09-01",
+   "enddate": "2026-12-25",
+   "current": true
+  },
+  {
+   "code": "2026-2",
+   "name": "2026–2027 оны хичээлийн жил, хавар",
+   "startdate": "2027-01-26",
+   "enddate": "2027-05-28",
+   "current": false
+  }
+ ],
+ "subjects": [
+  {
+   "code": "SW101",
+   "name": "Программчлалын үндэс",
+   "credits": 3
+  },
+  {
+   "code": "SW102",
+   "name": "Вэб хөгжүүлэлт",
+   "credits": 3
+  },
+  {
+   "code": "SW201",
+   "name": "Өгөгдлийн сан",
+   "credits": 3
+  },
+  {
+   "code": "JP101",
+   "name": "Япон хэл I",
+   "credits": 4
+  },
+  {
+   "code": "EC101",
+   "name": "Эдийн засгийн онол",
+   "credits": 3
+  },
+  {
+   "code": "TM101",
+   "name": "Аялал жуулчлалын үндэс",
+   "credits": 3
+  }
+ ],
+ "teachers": [
+  {
+   "code": "demo26teacher",
+   "lastname": "Болд",
+   "firstname": "Сарангэрэл"
+  },
+  {
+   "code": "demo26teacher2",
+   "lastname": "Мөнх",
+   "firstname": "Оюунчимэг"
+  },
+  {
+   "code": "demo26teacher3",
+   "lastname": "Ганзориг",
+   "firstname": "Тэмүүжин"
+  }
+ ],
+ "students": [
+  {
+   "code": "demo26b001",
+   "lastname": "Бат",
+   "firstname": "Анударь"
+  },
+  {
+   "code": "demo26b002",
+   "lastname": "Дорж",
+   "firstname": "Батбаяр"
+  },
+  {
+   "code": "demo26b003",
+   "lastname": "Ганбаатар",
+   "firstname": "Билгүүн"
+  },
+  {
+   "code": "demo26b004",
+   "lastname": "Сүх",
+   "firstname": "Болормаа"
+  },
+  {
+   "code": "demo26b005",
+   "lastname": "Цэрэн",
+   "firstname": "Гэрэлмаа"
+  },
+  {
+   "code": "demo26b006",
+   "lastname": "Очир",
+   "firstname": "Дөлгөөн"
+  },
+  {
+   "code": "demo26b007",
+   "lastname": "Нямаа",
+   "firstname": "Жаргал"
+  },
+  {
+   "code": "demo26b008",
+   "lastname": "Пүрэв",
+   "firstname": "Золбоо"
+  },
+  {
+   "code": "demo26b009",
+   "lastname": "Төмөр",
+   "firstname": "Индра"
+  },
+  {
+   "code": "demo26b010",
+   "lastname": "Жамц",
+   "firstname": "Мөнхзул"
+  },
+  {
+   "code": "demo26b011",
+   "lastname": "Бат",
+   "firstname": "Мишээл"
+  },
+  {
+   "code": "demo26b012",
+   "lastname": "Дорж",
+   "firstname": "Номин"
+  },
+  {
+   "code": "demo26b013",
+   "lastname": "Ганбаатар",
+   "firstname": "Оюунаа"
+  },
+  {
+   "code": "demo26b014",
+   "lastname": "Сүх",
+   "firstname": "Пүрэвсүрэн"
+  },
+  {
+   "code": "demo26b015",
+   "lastname": "Цэрэн",
+   "firstname": "Сарнай"
+  },
+  {
+   "code": "demo26b016",
+   "lastname": "Очир",
+   "firstname": "Санчир"
+  },
+  {
+   "code": "demo26b017",
+   "lastname": "Нямаа",
+   "firstname": "Тэмүүлэн"
+  },
+  {
+   "code": "demo26b018",
+   "lastname": "Пүрэв",
+   "firstname": "Түвшин"
+  },
+  {
+   "code": "demo26b019",
+   "lastname": "Төмөр",
+   "firstname": "Ууганбаяр"
+  },
+  {
+   "code": "demo26b020",
+   "lastname": "Жамц",
+   "firstname": "Хулан"
+  },
+  {
+   "code": "demo26b021",
+   "lastname": "Бат",
+   "firstname": "Цэлмэг"
+  },
+  {
+   "code": "demo26b022",
+   "lastname": "Дорж",
+   "firstname": "Чингүүн"
+  },
+  {
+   "code": "demo26b023",
+   "lastname": "Ганбаатар",
+   "firstname": "Шинэбаяр"
+  },
+  {
+   "code": "demo26b024",
+   "lastname": "Сүх",
+   "firstname": "Энхжин"
+  },
+  {
+   "code": "demo26b025",
+   "lastname": "Цэрэн",
+   "firstname": "Эрдэнэ"
+  },
+  {
+   "code": "demo26b026",
+   "lastname": "Очир",
+   "firstname": "Ялалт"
+  },
+  {
+   "code": "demo26b027",
+   "lastname": "Нямаа",
+   "firstname": "Ариунаа"
+  },
+  {
+   "code": "demo26b028",
+   "lastname": "Пүрэв",
+   "firstname": "Бадрах"
+  },
+  {
+   "code": "demo26b029",
+   "lastname": "Төмөр",
+   "firstname": "Гантулга"
+  },
+  {
+   "code": "demo26b030",
+   "lastname": "Жамц",
+   "firstname": "Дэлгэр"
+  },
+  {
+   "code": "demo26b031",
+   "lastname": "Бат",
+   "firstname": "Нарантуяа"
+  }
+ ],
+ "classes": [
+  {
+   "id": "2026-1-SW101-1A",
+   "semester": "2026-1",
+   "subject": "SW101",
+   "teacher": "demo26teacher",
+   "group": "SW-1A",
+   "schedule": [
+    {
+     "day": 1,
+     "start": "08:00",
+     "end": "09:30",
+     "room": "301"
+    },
+    {
+     "day": 3,
+     "start": "08:00",
+     "end": "09:30",
+     "room": "Лаб 2"
+    }
+   ],
+   "students": [
+    "demo26b001",
+    "demo26b002",
+    "demo26b003",
+    "demo26b004",
+    "demo26b005",
+    "demo26b006",
+    "demo26b007",
+    "demo26b008",
+    "demo26b009",
+    "demo26b010"
+   ]
+  },
+  {
+   "id": "2026-1-SW101-1B",
+   "semester": "2026-1",
+   "subject": "SW101",
+   "teacher": "demo26teacher",
+   "group": "SW-1B",
+   "schedule": [
+    {
+     "day": 1,
+     "start": "09:40",
+     "end": "11:10",
+     "room": "301"
+    },
+    {
+     "day": 4,
+     "start": "08:00",
+     "end": "09:30",
+     "room": "Лаб 2"
+    }
+   ],
+   "students": [
+    "demo26b011",
+    "demo26b012",
+    "demo26b013",
+    "demo26b014",
+    "demo26b015",
+    "demo26b016",
+    "demo26b017",
+    "demo26b018",
+    "demo26b019",
+    "demo26b020"
+   ]
+  },
+  {
+   "id": "2026-1-SW201-2A",
+   "semester": "2026-1",
+   "subject": "SW201",
+   "teacher": "demo26teacher",
+   "group": "SW-2A",
+   "schedule": [
+    {
+     "day": 2,
+     "start": "11:20",
+     "end": "12:50",
+     "room": "305"
+    }
+   ],
+   "students": [
+    "demo26b021",
+    "demo26b022",
+    "demo26b023",
+    "demo26b024",
+    "demo26b025",
+    "demo26b026",
+    "demo26b027",
+    "demo26b028",
+    "demo26b029",
+    "demo26b030"
+   ]
+  },
+  {
+   "id": "2026-1-JP101-1A",
+   "semester": "2026-1",
+   "subject": "JP101",
+   "teacher": "demo26teacher2",
+   "group": "JP-1A",
+   "schedule": [
+    {
+     "day": 2,
+     "start": "08:00",
+     "end": "09:30",
+     "room": "210"
+    },
+    {
+     "day": 5,
+     "start": "08:00",
+     "end": "09:30",
+     "room": "210"
+    }
+   ],
+   "students": [
+    "demo26b001",
+    "demo26b002",
+    "demo26b003",
+    "demo26b004",
+    "demo26b005",
+    "demo26b006",
+    "demo26b007",
+    "demo26b008",
+    "demo26b009",
+    "demo26b010",
+    "demo26b011",
+    "demo26b012",
+    "demo26b013",
+    "demo26b014",
+    "demo26b015"
+   ]
+  },
+  {
+   "id": "2026-1-JP101-1B",
+   "semester": "2026-1",
+   "subject": "JP101",
+   "teacher": "demo26teacher3",
+   "group": "JP-1B",
+   "schedule": [
+    {
+     "day": 2,
+     "start": "09:40",
+     "end": "11:10",
+     "room": "211"
+    },
+    {
+     "day": 5,
+     "start": "09:40",
+     "end": "11:10",
+     "room": "211"
+    }
+   ],
+   "students": [
+    "demo26b016",
+    "demo26b017",
+    "demo26b018",
+    "demo26b019",
+    "demo26b020",
+    "demo26b021",
+    "demo26b022",
+    "demo26b023",
+    "demo26b024",
+    "demo26b025",
+    "demo26b026",
+    "demo26b027",
+    "demo26b028",
+    "demo26b029",
+    "demo26b030"
+   ]
+  },
+  {
+   "id": "2026-1-EC101-1A",
+   "semester": "2026-1",
+   "subject": "EC101",
+   "teacher": "demo26teacher2",
+   "group": "EC-1A",
+   "schedule": [
+    {
+     "day": 4,
+     "start": "11:20",
+     "end": "12:50",
+     "room": "401"
+    }
+   ],
+   "students": [
+    "demo26b001",
+    "demo26b002",
+    "demo26b003",
+    "demo26b004",
+    "demo26b005",
+    "demo26b006",
+    "demo26b007",
+    "demo26b008",
+    "demo26b009",
+    "demo26b010",
+    "demo26b031"
+   ]
+  },
+  {
+   "id": "2026-2-SW102-1A",
+   "semester": "2026-2",
+   "subject": "SW102",
+   "teacher": "demo26teacher",
+   "group": "SW-1A",
+   "schedule": [
+    {
+     "day": 1,
+     "start": "08:00",
+     "end": "09:30",
+     "room": "Лаб 1"
+    }
+   ],
+   "students": [
+    "demo26b001",
+    "demo26b002",
+    "demo26b003",
+    "demo26b004",
+    "demo26b005",
+    "demo26b006",
+    "demo26b007",
+    "demo26b008",
+    "demo26b009",
+    "demo26b010"
+   ]
+  },
+  {
+   "id": "2026-2-TM101-1A",
+   "semester": "2026-2",
+   "subject": "TM101",
+   "teacher": "demo26teacher3",
+   "group": "TM-1A",
+   "schedule": [
+    {
+     "day": 3,
+     "start": "14:00",
+     "end": "15:30",
+     "room": "402"
+    }
+   ],
+   "students": [
+    "demo26b011",
+    "demo26b012",
+    "demo26b013",
+    "demo26b014",
+    "demo26b015",
+    "demo26b016",
+    "demo26b017",
+    "demo26b018",
+    "demo26b019",
+    "demo26b020"
+   ]
+  }
+ ]
+}

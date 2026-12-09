@@ -1,0 +1,20 @@
+[Unit]
+Description=Demo student information system for the Teacher & Student Assistant
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=darimaa
+Group=darimaa
+WorkingDirectory=/opt/darimaa-sis
+EnvironmentFile=/opt/darimaa-sis/.env
+ExecStart=/opt/darimaa-sis/venv/bin/uvicorn --factory darimaa_sis.app:create_app --host 127.0.0.1 --port 8200 --proxy-headers
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

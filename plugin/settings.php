@@ -40,7 +40,47 @@ $ADMIN->add('local_darimaa_admissions', new admin_externalpage(
     'local/darimaa:manageadmissions'
 ));
 
+// The training manager sets up the courses of a semester from the student information system.
+$ADMIN->add('courses', new admin_externalpage(
+    'local_darimaa_sissync',
+    new lang_string('sis_sync', 'local_darimaa'),
+    new \core\url('/local/darimaa/sis.php'),
+    'local/darimaa:syncsis'
+));
+
 if ($hassiteconfig) {
+    $sis = new admin_settingpage('local_darimaa_sis', new lang_string('sis_settings', 'local_darimaa'));
+    $ADMIN->add('courses', $sis);
+    if ($ADMIN->fulltree) {
+        $sis->add(new admin_setting_configtext(
+            'local_darimaa/sisurl',
+            new lang_string('sis_url', 'local_darimaa'),
+            new lang_string('sis_url_desc', 'local_darimaa'),
+            '',
+            PARAM_URL
+        ));
+        $sis->add(new admin_setting_configpasswordunmask(
+            'local_darimaa/sistoken',
+            new lang_string('sis_token', 'local_darimaa'),
+            new lang_string('sis_token_desc', 'local_darimaa'),
+            ''
+        ));
+        $sis->add(new admin_setting_configselect(
+            'local_darimaa/sisteachercodefield',
+            new lang_string('sis_teachercodefield', 'local_darimaa'),
+            new lang_string('sis_teachercodefield_desc', 'local_darimaa'),
+            \local_darimaa\local\student_code::DEFAULT_FIELD,
+            \local_darimaa\local\student_code::get_choices()
+        ));
+        $sis->add(new admin_setting_configselect(
+            'local_darimaa/siscategory',
+            new lang_string('sis_category', 'local_darimaa'),
+            new lang_string('sis_category_desc', 'local_darimaa'),
+            0,
+            [0 => get_string('sis_category_top', 'local_darimaa')] + core_course_category::make_categories_list()
+        ));
+    }
+
     $ADMIN->add('local_darimaa_admissions', new admin_externalpage(
         'local_darimaa_majors',
         new lang_string('majors', 'local_darimaa'),

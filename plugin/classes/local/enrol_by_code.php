@@ -294,33 +294,7 @@ class enrol_by_code {
      * @return array[] For each code that was found, the user records keyed by id.
      */
     private static function find_accounts(array $keys): array {
-        global $CFG, $DB;
-
-        $field = student_code::get_field();
-        $namefields = \core_user\fields::for_name()->get_sql('u', false, '', '', false)->selects;
-        [$insql, $params] = $DB->get_in_or_equal($keys, SQL_PARAMS_NAMED, 'code');
-        $params['guestid'] = (int) $CFG->siteguest;
-
-        if (str_starts_with($field, student_code::PROFILE_PREFIX)) {
-            $params['shortname'] = substr($field, strlen(student_code::PROFILE_PREFIX));
-            $codesql = 'LOWER(' . $DB->sql_compare_text('d.data', 255) . ')';
-            $sql = "SELECT d.id AS rowid, u.id, u.suspended, u.auth, $codesql AS matchcode, $namefields
-                      FROM {user_info_data} d
-                      JOIN {user_info_field} f ON f.id = d.fieldid
-                      JOIN {user} u ON u.id = d.userid
-                     WHERE f.shortname = :shortname AND $codesql $insql
-                           AND u.deleted = 0 AND u.id <> :guestid";
-        } else {
-            $sql = "SELECT u.id AS rowid, u.id, u.suspended, u.auth, LOWER(u.$field) AS matchcode, $namefields
-                      FROM {user} u
-                     WHERE LOWER(u.$field) $insql AND u.deleted = 0 AND u.id <> :guestid";
-        }
-
-        $accounts = [];
-        foreach ($DB->get_records_sql($sql, $params) as $user) {
-            $accounts[trim((string) $user->matchcode)][(int) $user->id] = $user;
-        }
-        return $accounts;
+        return account_finder::find(student_code::get_field(), $keys);
     }
 
     /**
