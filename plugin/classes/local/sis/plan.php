@@ -406,8 +406,13 @@ class plan {
 
         $groupids = [];
         $like = $DB->sql_like('idnumber', ':prefix');
-        $groups = $DB->get_records_select('groups', "courseid $insql AND $like", $params + ['prefix' => self::PREFIX . '%'],
-            '', 'id, courseid, idnumber');
+        $groups = $DB->get_records_select(
+            'groups',
+            "courseid $insql AND $like",
+            $params + ['prefix' => self::PREFIX . '%'],
+            '',
+            'id, courseid, idnumber'
+        );
         foreach ($groups as $group) {
             $state['groups'][(int) $group->courseid][$group->idnumber] = (int) $group->id;
             $groupids[] = (int) $group->id;

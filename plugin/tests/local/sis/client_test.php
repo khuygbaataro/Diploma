@@ -67,7 +67,7 @@ final class client_test extends \advanced_testcase {
         set_config('curlsecurityallowedports', '');
         set_config('sisurl', 'https://sis.example.edu/', 'local_darimaa');
         set_config('sistoken', 'secret-token', 'local_darimaa');
-        [, $mock] = $this->get_mocked_http_client($history);
+        ['mock' => $mock] = $this->get_mocked_http_client($history);
         return $mock;
     }
 

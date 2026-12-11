@@ -67,8 +67,10 @@ final class sync_test extends \advanced_testcase {
             'teacherlastname' => $teacher === 'sis26t001' ? 'Bat' : 'Mönkh',
             'teacherfirstname' => $teacher === 'sis26t001' ? 'Saraa' : 'Oyuna',
             'group' => $group,
-            'students' => array_map(static fn($code): array => ['code' => $code, 'lastname' => 'Dorj', 'firstname' => $code],
-                $students),
+            'students' => array_map(
+                static fn($code): array => ['code' => $code, 'lastname' => 'Dorj', 'firstname' => $code],
+                $students
+            ),
         ];
     }
 
@@ -109,8 +111,10 @@ final class sync_test extends \advanced_testcase {
             'multiple' => 0,
         ], $plan->counts());
         $this->assertTrue($plan->has_changes());
-        $this->assertSame(['sis:2026-1:SUB1:sis26t001', 'sis:2026-1:SUB1:sis26t002', 'sis:2026-1:SUB2:sis26t001'],
-            array_keys($plan->courses));
+        $this->assertSame(
+            ['sis:2026-1:SUB1:sis26t001', 'sis:2026-1:SUB1:sis26t002', 'sis:2026-1:SUB2:sis26t001'],
+            array_keys($plan->courses)
+        );
 
         $sub1 = $plan->courses['sis:2026-1:SUB1:sis26t001'];
         $this->assertSame('Subject one (B.Saraa)', $sub1['fullname']);
@@ -173,8 +177,10 @@ final class sync_test extends \advanced_testcase {
         $this->assertFalse($again->has_changes());
         $this->assertSame(3, $again->counts()['existingcourses']);
         $this->assertSame((int) $category->id, $again->category['id']);
-        $this->assertSame(['courses' => 0, 'groups' => 0, 'teachers' => 0, 'students' => 0, 'members' => 0],
-            sync::apply($again, (int) get_admin()->id));
+        $this->assertSame(
+            ['courses' => 0, 'groups' => 0, 'teachers' => 0, 'students' => 0, 'members' => 0],
+            sync::apply($again, (int) get_admin()->id)
+        );
     }
 
     /**
@@ -196,8 +202,10 @@ final class sync_test extends \advanced_testcase {
         $this->assertSame(plan::TEACHER_ROLE, $row['teacheraction']);
         $this->assertSame([(int) $this->users['sis26b004']->id], $row['enrol']);
         $this->assertSame([['sis:2026-1:2026-1-SUB2-D', (int) $this->users['sis26b004']->id]], $row['members']);
-        $this->assertSame(['courses' => 0, 'groups' => 0, 'teachers' => 1, 'students' => 1, 'members' => 1],
-            sync::apply($plan, (int) get_admin()->id));
+        $this->assertSame(
+            ['courses' => 0, 'groups' => 0, 'teachers' => 1, 'students' => 1, 'members' => 1],
+            sync::apply($plan, (int) get_admin()->id)
+        );
         $this->assertTrue(user_has_role_assignment($this->users['sis26t001']->id, plan::get_teacher_role()->id, $context->id));
     }
 
@@ -210,7 +218,7 @@ final class sync_test extends \advanced_testcase {
         set_config('curlsecurityallowedports', '');
         set_config('sisurl', 'https://sis.example.edu', 'local_darimaa');
         set_config('sistoken', 'secret-token', 'local_darimaa');
-        [, $mock] = $this->get_mocked_http_client();
+        ['mock' => $mock] = $this->get_mocked_http_client();
         $seen = plan::build(self::data())->fingerprint();
 
         $data = self::data();
