@@ -144,7 +144,7 @@ def main() -> None:
         for number in numbers:
             code = f"B{year}{major}10{number:03d}"
             students.append({"code": code, "lastname": rng.choice(FATHERS), "firstname": rng.choice(FIRSTNAMES),
-                             "major": major})
+                             "major": major, "group": group})
             members[group].append(code)
 
     classes = []
@@ -178,7 +178,7 @@ def main() -> None:
 
     data = {
         "majors": [
-            {"code": m["code"], "name": m["name"], "department": m["department"], "school": SCHOOL,
+            {"code": m["code"], "name": m["name"], "short": m["short"], "department": m["department"], "school": SCHOOL,
              "plan": [{"label": label, "subjects": codes} for label, codes in m["plan"].items()]}
             for m in MAJORS
         ],

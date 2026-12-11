@@ -3,6 +3,7 @@
   {
    "code": "09",
    "name": "Программ хангамжийн инженерчлэл",
+   "short": "ПХ",
    "department": "Компьютерийн ухааны тэнхим",
    "school": "Мэдээлэл, холбооны технологийн сургууль",
    "plan": [
@@ -86,6 +87,7 @@
   {
    "code": "08",
    "name": "Мэдээллийн технологи",
+   "short": "МТ",
    "department": "Мэдээллийн технологийн тэнхим",
    "school": "Мэдээлэл, холбооны технологийн сургууль",
    "plan": [
@@ -113,6 +115,7 @@
   {
    "code": "07",
    "name": "Компьютерийн ухаан",
+   "short": "КУ",
    "department": "Компьютерийн ухааны тэнхим",
    "school": "Мэдээлэл, холбооны технологийн сургууль",
    "plan": [
@@ -140,6 +143,7 @@
   {
    "code": "06",
    "name": "Кибер аюулгүй байдал",
+   "short": "КА",
    "department": "Кибер аюулгүй байдлын тэнхим",
    "school": "Мэдээлэл, холбооны технологийн сургууль",
    "plan": [
@@ -455,481 +459,561 @@
    "code": "B270910001",
    "lastname": "Эрдэнэ",
    "firstname": "Мишээл",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-1"
   },
   {
    "code": "B270910002",
    "lastname": "Жаргал",
    "firstname": "Халиун",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-1"
   },
   {
    "code": "B270910003",
    "lastname": "Сүхбаатар",
    "firstname": "Батхүү",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-1"
   },
   {
    "code": "B270910004",
    "lastname": "Цогт",
    "firstname": "Мөнх-Эрдэнэ",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-1"
   },
   {
    "code": "B270910005",
    "lastname": "Нямдорж",
    "firstname": "Дэлгэрсайхан",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-1"
   },
   {
    "code": "B270910006",
    "lastname": "Нямдорж",
    "firstname": "Отгонбаяр",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-1"
   },
   {
    "code": "B270910007",
    "lastname": "Нямдорж",
    "firstname": "Чингүүн",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-1"
   },
   {
    "code": "B270910008",
    "lastname": "Лхагвасүрэн",
    "firstname": "Солонго",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-1"
   },
   {
    "code": "B270910009",
    "lastname": "Улам",
    "firstname": "Мишээл",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-1"
   },
   {
    "code": "B270910010",
    "lastname": "Дашдорж",
    "firstname": "Хонгор",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-1"
   },
   {
    "code": "B270910011",
    "lastname": "Пүрэвдорж",
    "firstname": "Энхжин",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-1"
   },
   {
    "code": "B270910012",
    "lastname": "Сүхбаатар",
    "firstname": "Дөлгөөн",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-1"
   },
   {
    "code": "B270910013",
    "lastname": "Улам",
    "firstname": "Төгөлдөр",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-1"
   },
   {
    "code": "B270910014",
    "lastname": "Сүхбаатар",
    "firstname": "Оргил",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-1"
   },
   {
    "code": "B270910015",
    "lastname": "Лхагвасүрэн",
    "firstname": "Пүрэвсүрэн",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-1"
   },
   {
    "code": "B270910016",
    "lastname": "Мөнхбат",
    "firstname": "Халиун",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-2"
   },
   {
    "code": "B270910017",
    "lastname": "Эрдэнэ",
    "firstname": "Отгонбаяр",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-2"
   },
   {
    "code": "B270910018",
    "lastname": "Улам",
    "firstname": "Дэлгэрсайхан",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-2"
   },
   {
    "code": "B270910019",
    "lastname": "Хүрэлбаатар",
    "firstname": "Отгонбаяр",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-2"
   },
   {
    "code": "B270910020",
    "lastname": "Нямдорж",
    "firstname": "Батхүү",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-2"
   },
   {
    "code": "B270910021",
    "lastname": "Төмөр",
    "firstname": "Есүй",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-2"
   },
   {
    "code": "B270910022",
    "lastname": "Алтангэрэл",
    "firstname": "Хонгор",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-2"
   },
   {
    "code": "B270910023",
    "lastname": "Эрдэнэ",
    "firstname": "Тэмүүлэн",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-2"
   },
   {
    "code": "B270910024",
    "lastname": "Отгон",
    "firstname": "Отгонбаяр",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-2"
   },
   {
    "code": "B270910025",
    "lastname": "Төмөр",
    "firstname": "Ундрах",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-2"
   },
   {
    "code": "B270910026",
    "lastname": "Дашдорж",
    "firstname": "Халиун",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-2"
   },
   {
    "code": "B270910027",
    "lastname": "Улам",
    "firstname": "Пүрэвсүрэн",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-2"
   },
   {
    "code": "B270910028",
    "lastname": "Батболд",
    "firstname": "Сарнай",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-2"
   },
   {
    "code": "B270910029",
    "lastname": "Энхбаяр",
    "firstname": "Хонгор",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-2"
   },
   {
    "code": "B270910030",
    "lastname": "Хүрэлбаатар",
    "firstname": "Чингүүн",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ27-2"
   },
   {
    "code": "B270810001",
    "lastname": "Цогт",
    "firstname": "Өлзий",
-   "major": "08"
+   "major": "08",
+   "group": "МТ27-1"
   },
   {
    "code": "B270810002",
    "lastname": "Энхбаяр",
    "firstname": "Мишээл",
-   "major": "08"
+   "major": "08",
+   "group": "МТ27-1"
   },
   {
    "code": "B270810003",
    "lastname": "Цогт",
    "firstname": "Есүй",
-   "major": "08"
+   "major": "08",
+   "group": "МТ27-1"
   },
   {
    "code": "B270810004",
    "lastname": "Мөнхбат",
    "firstname": "Жаргалсайхан",
-   "major": "08"
+   "major": "08",
+   "group": "МТ27-1"
   },
   {
    "code": "B270810005",
    "lastname": "Пүрэвдорж",
    "firstname": "Хонгор",
-   "major": "08"
+   "major": "08",
+   "group": "МТ27-1"
   },
   {
    "code": "B270810006",
    "lastname": "Пүрэвдорж",
    "firstname": "Нандин",
-   "major": "08"
+   "major": "08",
+   "group": "МТ27-1"
   },
   {
    "code": "B270810007",
    "lastname": "Отгон",
    "firstname": "Төгөлдөр",
-   "major": "08"
+   "major": "08",
+   "group": "МТ27-1"
   },
   {
    "code": "B270810008",
    "lastname": "Отгон",
    "firstname": "Дөлгөөн",
-   "major": "08"
+   "major": "08",
+   "group": "МТ27-1"
   },
   {
    "code": "B270810009",
    "lastname": "Алтангэрэл",
    "firstname": "Билгүүн",
-   "major": "08"
+   "major": "08",
+   "group": "МТ27-1"
   },
   {
    "code": "B270810010",
    "lastname": "Отгон",
    "firstname": "Хулан",
-   "major": "08"
+   "major": "08",
+   "group": "МТ27-1"
   },
   {
    "code": "B270710001",
    "lastname": "Цогт",
    "firstname": "Батхүү",
-   "major": "07"
+   "major": "07",
+   "group": "КУ27-1"
   },
   {
    "code": "B270710002",
    "lastname": "Баярсайхан",
    "firstname": "Өлзий",
-   "major": "07"
+   "major": "07",
+   "group": "КУ27-1"
   },
   {
    "code": "B270710003",
    "lastname": "Нямдорж",
    "firstname": "Цэлмэг",
-   "major": "07"
+   "major": "07",
+   "group": "КУ27-1"
   },
   {
    "code": "B270710004",
    "lastname": "Батболд",
    "firstname": "Сарнай",
-   "major": "07"
+   "major": "07",
+   "group": "КУ27-1"
   },
   {
    "code": "B270710005",
    "lastname": "Алтангэрэл",
    "firstname": "Ундрах",
-   "major": "07"
+   "major": "07",
+   "group": "КУ27-1"
   },
   {
    "code": "B270710006",
    "lastname": "Отгон",
    "firstname": "Есүй",
-   "major": "07"
+   "major": "07",
+   "group": "КУ27-1"
   },
   {
    "code": "B270710007",
    "lastname": "Улам",
    "firstname": "Мандах",
-   "major": "07"
+   "major": "07",
+   "group": "КУ27-1"
   },
   {
    "code": "B270710008",
    "lastname": "Пүрэвдорж",
    "firstname": "Энхжин",
-   "major": "07"
+   "major": "07",
+   "group": "КУ27-1"
   },
   {
    "code": "B270710009",
    "lastname": "Цогт",
    "firstname": "Энхжин",
-   "major": "07"
+   "major": "07",
+   "group": "КУ27-1"
   },
   {
    "code": "B270710010",
    "lastname": "Сүхбаатар",
    "firstname": "Халиун",
-   "major": "07"
+   "major": "07",
+   "group": "КУ27-1"
   },
   {
    "code": "B270610001",
    "lastname": "Дашдорж",
    "firstname": "Ганчимэг",
-   "major": "06"
+   "major": "06",
+   "group": "КА27-1"
   },
   {
    "code": "B270610002",
    "lastname": "Хүрэлбаатар",
    "firstname": "Хонгор",
-   "major": "06"
+   "major": "06",
+   "group": "КА27-1"
   },
   {
    "code": "B270610003",
    "lastname": "Хүрэлбаатар",
    "firstname": "Есүй",
-   "major": "06"
+   "major": "06",
+   "group": "КА27-1"
   },
   {
    "code": "B270610004",
    "lastname": "Лхагвасүрэн",
    "firstname": "Батхүү",
-   "major": "06"
+   "major": "06",
+   "group": "КА27-1"
   },
   {
    "code": "B270610005",
    "lastname": "Баярсайхан",
    "firstname": "Эрхэс",
-   "major": "06"
+   "major": "06",
+   "group": "КА27-1"
   },
   {
    "code": "B270610006",
    "lastname": "Эрдэнэ",
    "firstname": "Золбоо",
-   "major": "06"
+   "major": "06",
+   "group": "КА27-1"
   },
   {
    "code": "B270610007",
    "lastname": "Нямдорж",
    "firstname": "Сарнай",
-   "major": "06"
+   "major": "06",
+   "group": "КА27-1"
   },
   {
    "code": "B270610008",
    "lastname": "Ганбаатар",
    "firstname": "Өлзий",
-   "major": "06"
+   "major": "06",
+   "group": "КА27-1"
   },
   {
    "code": "B270610009",
    "lastname": "Жаргал",
    "firstname": "Дөлгөөн",
-   "major": "06"
+   "major": "06",
+   "group": "КА27-1"
   },
   {
    "code": "B270610010",
    "lastname": "Батболд",
    "firstname": "Хулан",
-   "major": "06"
+   "major": "06",
+   "group": "КА27-1"
   },
   {
    "code": "B260910001",
    "lastname": "Төмөр",
    "firstname": "Төгөлдөр",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ26-1"
   },
   {
    "code": "B260910002",
    "lastname": "Батболд",
    "firstname": "Дөлгөөн",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ26-1"
   },
   {
    "code": "B260910003",
    "lastname": "Мөнхбат",
    "firstname": "Тэмүүлэн",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ26-1"
   },
   {
    "code": "B260910004",
    "lastname": "Эрдэнэ",
    "firstname": "Нандин",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ26-1"
   },
   {
    "code": "B260910005",
    "lastname": "Отгон",
    "firstname": "Тэмүүлэн",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ26-1"
   },
   {
    "code": "B260910006",
    "lastname": "Батболд",
    "firstname": "Энхжин",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ26-1"
   },
   {
    "code": "B260910007",
    "lastname": "Лхагвасүрэн",
    "firstname": "Чингүүн",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ26-1"
   },
   {
    "code": "B260910008",
    "lastname": "Жаргал",
    "firstname": "Мөнх-Эрдэнэ",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ26-1"
   },
   {
    "code": "B260910009",
    "lastname": "Цогт",
    "firstname": "Солонго",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ26-1"
   },
   {
    "code": "B260910010",
    "lastname": "Сүхбаатар",
    "firstname": "Анударь",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ26-1"
   },
   {
    "code": "B260910011",
    "lastname": "Батболд",
    "firstname": "Сарнай",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ26-1"
   },
   {
    "code": "B260910012",
    "lastname": "Сүхбаатар",
    "firstname": "Чимгээ",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ26-1"
   },
   {
    "code": "B260910013",
    "lastname": "Эрдэнэ",
    "firstname": "Тэмүүлэн",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ26-1"
   },
   {
    "code": "B260910014",
    "lastname": "Пүрэвдорж",
    "firstname": "Энхжин",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ26-1"
   },
   {
    "code": "B260910015",
    "lastname": "Мөнхбат",
    "firstname": "Халиун",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ26-1"
   },
   {
    "code": "B260910016",
    "lastname": "Лхагвасүрэн",
    "firstname": "Мишээл",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ26-1"
   },
   {
    "code": "B260910017",
    "lastname": "Алтангэрэл",
    "firstname": "Гэрэлмаа",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ26-1"
   },
   {
    "code": "B260910018",
    "lastname": "Эрдэнэ",
    "firstname": "Отгонбаяр",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ26-1"
   },
   {
    "code": "B260910019",
    "lastname": "Жаргал",
    "firstname": "Цэлмэг",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ26-1"
   },
   {
    "code": "B260910020",
    "lastname": "Лхагвасүрэн",
    "firstname": "Мөнх-Эрдэнэ",
-   "major": "09"
+   "major": "09",
+   "group": "ПХ26-1"
   }
  ],
  "classes": [

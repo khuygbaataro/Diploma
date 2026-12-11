@@ -27,6 +27,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from .config import Settings, clean_base_path
 from .data import CODE, DAYS, TIME, DataError
+from . import planner
 from .store import Store
 from .ui import Admin, card
 
@@ -47,6 +48,7 @@ ENTITIES: dict[str, dict] = {
         "fields": [
             ("code", "Мэргэжлийн код", "code", "Оюутны кодын мэргэжлийн хэсэг, жишээ нь 09 (B270910001)."),
             ("name", "Нэр", "text", ""),
+            ("short", "Товчлол", "optional", "Ангийн нэрэнд орно, жишээ нь ПХ (ПХ27-1)."),
             ("department", "Тэнхим", "optional", ""),
             ("school", "Сургууль", "optional", ""),
             ("plan", "Сургалтын төлөвлөгөө", "plan",
@@ -93,6 +95,7 @@ ENTITIES: dict[str, dict] = {
             ("lastname", "Овог", "text", ""),
             ("firstname", "Нэр", "text", ""),
             ("major", "Мэргэжил", "major", ""),
+            ("group", "Анги (бүлэг)", "optional", "Жишээ нь ПХ27-1. Хоосон бол мэргэжлийн товчлол ба оноор (ПХ27)."),
         ],
     },
 }
@@ -284,9 +287,27 @@ def check_fields(fields: list[tuple], form: dict[str, str], taken: set[str], edi
     return values, errors
 
 
+LATIN = dict(zip("абвгдеёжзийклмноөпрстуүфхцчшщъыьэюя",
+                 ["a", "b", "v", "g", "d", "e", "yo", "j", "z", "i", "i", "k", "l", "m", "n", "o", "u", "p", "r", "s",
+                  "t", "u", "u", "f", "h", "ts", "ch", "sh", "sh", "", "y", "i", "e", "yu", "ya"]))
+
+
+def latin(text: str) -> str:
+    """Mongolian Cyrillic in Latin letters, keeping capitals: ПХ27-1 -> PH27-1."""
+    out = []
+    for char in text:
+        low = char.lower()
+        if low in LATIN:
+            letters = LATIN[low]
+            out.append(letters[:1].upper() + letters[1:] if char != low else letters)
+        else:
+            out.append(char)
+    return "".join(out)
+
+
 def class_id_for(semester: str, subject: str, group: str, taken: set[str]) -> str:
     """Makes a free class id such as 2026-1-F.CSM203-PH26-1 from the semester, subject and group."""
-    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", group).strip("-")
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", latin(group)).strip("-")
     stem = "-".join(part for part in (semester, subject, slug) if part)[:90]
     candidate, number = stem, 1
     while candidate.lower() in taken or not CODE.match(candidate):
@@ -324,8 +345,8 @@ def field_html(name: str, label: str, kind: str, value, error: str = "", help_te
 
 
 # Moodle needs an email address for every account. The demo has none, so the addresses are made up
-# on a domain that is reserved for examples and never delivers mail.
-EMAIL_DOMAIN = "example.com"
+# on a domain that is reserved and never delivers mail, the same as Moodle's sync uses.
+EMAIL_DOMAIN = "example.invalid"
 
 
 def moodle_users_csv(catalogue) -> str:
@@ -450,33 +471,186 @@ def add_admin_routes(app: FastAPI, store: Store, settings: Settings, base: str,
 
     # The start page.
 
+    def chosen_semester(request: Request):
+        catalogue = store.catalogue
+        return catalogue.semester(request.query_params.get("semester", "")) or catalogue.current_semester()
+
+    def semester_tabs(path: str, current: str) -> str:
+        return "<div class=chips>" + "".join(
+            f"<a href='{base}{path}?semester={quote(s.code)}'{' class=current' if s.code == current else ''}>"
+            f"{escape(s.name)}</a>"
+            for s in store.catalogue.semesters
+        ) + "</div>"
+
+    def moodle_button(code: str, label: str = "Moodle руу илгээх") -> str:
+        if not settings.moodle_url:
+            return ("<p class=muted>Товч гаргахын тулд серверийн <code>.env</code>-д <code>SIS_MOODLE_URL</code>-д "
+                    "Moodle-ийн хаягийг бичнэ. Эсвэл Moodle-ийн <b>Site administration › Courses › Оюутны вебээс "
+                    "хичээл үүсгэх</b> хуудсыг нээнэ.</p>")
+        href = f"{settings.moodle_url}/local/darimaa/sis.php?semester={quote(code)}&action=check"
+        return f"<a class='btn big-btn' href='{escape(href)}' target=_blank rel=noopener>{escape(label)} ↗</a>"
+
     @app.get("/admin", response_class=HTMLResponse)
     def dashboard(request: Request):
         cookie = session(request)
         if not cookie:
             return go("/admin/login")
         catalogue = store.catalogue
-        counts = {"classes": len(catalogue.classes), "majors": len(catalogue.majors),
-                  "subjects": len(catalogue.subjects), "teachers": len(catalogue.teachers),
-                  "students": len(catalogue.students), "semesters": len(catalogue.semesters)}
-        titles = {"classes": "Ангиуд"} | {kind: info["title"] for kind, info in ENTITIES.items()}
-        titles["majors"] = "Мэргэжил, төлөвлөгөө"
-        items = "".join(
-            f"<li><a href='{base}/admin/{kind}'>{escape(titles[kind])}</a> <span class=muted>({count})</span> · "
-            f"<a href='{base}/admin/{kind}/new'>+ Нэмэх</a></li>"
-            for kind, count in counts.items()
+        semester = chosen_semester(request)
+        if semester is None:
+            body = card("Улирал алга", f"<p><a class=btn href='{base}/admin/semesters/new'>+ Улирал нэмэх</a></p>")
+            return admin_page(request, cookie, "Сургалтын алба", body)
+        rows = planner.rows(catalogue, semester.code)
+        offered = [r for r in rows if r.groups]
+        classes = catalogue.classes_of(semester.code)
+        teachers = {c.teacher.code for c in classes}
+        students = {s.code for c in classes for s in c.students}
+        planned = sum(1 for r in offered if r.planned)
+        code = quote(semester.code)
+        steps = (
+            "<div class=steps>"
+            "<section class='card step'><div class=card-body><span class=step-no>1</span>"
+            "<h3>Хичээл сонгох</h3>"
+            f"<p class=muted>Сургалтын төлөвлөгөөнөөс энэ улиралд орох хичээлээ чагтлаад багшийг нь сонгоно.</p>"
+            f"<p class=step-num><b>{planned}</b> / {len(offered)} хичээл сонгогдсон</p>"
+            f"<a class='btn big-btn' href='{base}/admin/planner?semester={code}'>Хичээл сонгох</a></div></section>"
+            "<section class='card step'><div class=card-body><span class=step-no>2</span>"
+            "<h3>Анги, оюутан</h3>"
+            "<p class=muted>Сонгосон хичээл бүрт ангиуд үүсэж, тухайн курсын оюутнууд автоматаар элсэнэ.</p>"
+            f"<p class=step-num><b>{len(classes)}</b> анги · <b>{len(teachers)}</b> багш · <b>{len(students)}</b> оюутан</p>"
+            f"<a class='btn light' href='{base}/admin/classes?semester={code}'>Ангиудыг харах</a></div></section>"
+            "<section class='card step primary'><div class=card-body><span class=step-no>3</span>"
+            "<h3>Moodle руу илгээх</h3>"
+            "<p class=muted>Moodle-д урьдчилан харж баталгаажуулахад хичээл бүр «F.CSA316 - 26/27A (Ж.Алимаа)» "
+            "нэртэй, «Намрын улирал» ангилалд үүсэж, багш, оюутан элсэнэ. Данс байхгүй хүнд данс үүснэ "
+            "(Moodle-ийн «Дутуу дансыг үүсгэх» тохиргоо асаалттай бол).</p>"
+            f"{moodle_button(semester.code)}</div></section>"
+            "</div>"
         )
-        moodle = (
-            "<p><b>1. Данс.</b> Moodle-д багш, оюутны данс байх ёстой: Moodle хичээл үүсгэхдээ данс үүсгэдэггүй. "
-            f"<a href='{base}/admin/moodle-users.csv'>Дансны CSV татах</a> → Moodle-ийн <b>Site administration › "
-            "Users › Upload users</b>-д оруулна. Нэвтрэх нэр нь код (жижиг үсгээр), ID number нь код.</p>"
-            "<p><b>2. Хичээл.</b> Өөрчилсний дараа Moodle-ийн <b>Site administration › Courses › Оюутны вебээс хичээл үүсгэх</b> "
-            "хуудсанд улирлаа сонгоод «Шалгах» дарна. Moodle шинэ хичээл, бүлэг, багш, оюутныг нэмнэ. "
-            "Энд устгасан зүйлийг Moodle-оос хасахгүй: тэнд гараар хасна.</p>"
-        )
-        body = ("<div class=row>" + card("Бүртгэл", f"<ul class=list>{items}</ul>") + card("Moodle-тэй холбох", moodle)
-                + "</div>")
+        counts = [("classes", "Анги", len(catalogue.classes)), ("majors", "Мэргэжил", len(catalogue.majors)),
+                  ("subjects", "Хичээл", len(catalogue.subjects)), ("teachers", "Багш", len(catalogue.teachers)),
+                  ("students", "Оюутан", len(catalogue.students)), ("semesters", "Улирал", len(catalogue.semesters))]
+        tiles = "<div class=tiles>" + "".join(
+            f"<a class=tile href='{base}/admin/{kind}'><small>{escape(label)}</small><b>{count}</b></a>"
+            for kind, label, count in counts
+        ) + "</div>"
+        extra = (f"<p class=muted>Moodle-д дансыг гараар оруулах бол: <a href='{base}/admin/moodle-users.csv'>"
+                 "дансны CSV татах</a> → Site administration › Users › Upload users.</p>")
+        body = semester_tabs("/admin", semester.code) + steps + "<br>" + card("Бүртгэл", tiles + extra)
         return admin_page(request, cookie, "Сургалтын алба", body)
+
+    def planner_page(request: Request, cookie: str, semester, chosen: dict[str, str] | None = None,
+                     errors: list[str] | None = None, status: int = 200) -> HTMLResponse:
+        catalogue = store.catalogue
+        rows = planner.rows(catalogue, semester.code)
+        teachers = sorted(catalogue.teachers, key=lambda p: p.code)
+        params = request.query_params
+        notice = ""
+        if params.get("done") == "planned":
+            numbers = [int(params.get(k, "0")) if params.get(k, "0").isdigit() else 0 for k in ("c", "u", "r")]
+            notice = (f"<p class=ok>Хадгаллаа: {numbers[0]} анги нэмэгдэж, {numbers[1]} анги шинэчлэгдэж, "
+                      f"{numbers[2]} анги хасагдлаа. Одоо Moodle руу илгээж болно.</p><br>")
+        error_html = "".join(f"<p class=error>{escape(e)}</p>" for e in errors or [])
+
+        def teacher_select(row) -> str:
+            name = f"teacher:{row.subject.code}"
+            current = (chosen or {}).get(row.subject.code)
+            if current is None:
+                current = row.teachers[0] if len(row.teachers) == 1 else ""
+            if len(row.teachers) > 1:
+                first = f"Одоогийн багш нар ({', '.join(row.teachers)})"
+            else:
+                first = "— Багш сонгох —"
+            options = f"<option value=''{' selected' if not current else ''}>{escape(first)}</option>" + "".join(
+                f"<option value='{escape(p.code)}'{' selected' if p.code == current else ''}>"
+                f"{escape(p.code)} · {escape(p.short_name)}</option>"
+                for p in teachers
+            )
+            return f"<select name='{escape(name)}' aria-label='Багш'>{options}</select>"
+
+        cards = []
+        for label in dict.fromkeys(r.label for r in rows):
+            lines = []
+            for row in (r for r in rows if r.label == label):
+                on = row.subject.code in chosen if chosen is not None else row.planned
+                disabled = not row.groups
+                box = (f"<input type=checkbox name='on:{escape(row.subject.code)}' value=1"
+                       f"{' checked' if on and not disabled else ''}{' disabled' if disabled else ''} "
+                       f"aria-label='{escape(row.subject.name)}'>")
+                groups = ", ".join(row.groups) or "<span class=muted>Энэ курст оюутан алга</span>"
+                lines.append(
+                    f"<tr class='{'off' if disabled else ''}'><td class=center>{box}</td>"
+                    f"<td>{escape(row.subject.code)}</td><td>{escape(row.subject.name)}</td>"
+                    f"<td class=num>{row.subject.credits}</td><td class=small>{escape(', '.join(row.terms))}</td>"
+                    f"<td class=small>{groups if not row.groups else escape(groups)}</td>"
+                    f"<td class=num>{row.students}</td>"
+                    f"<td>{'' if disabled else teacher_select(row)}</td></tr>"
+                )
+            table = ("<div class=scroll><table class='table plan'><thead><tr>"
+                     "<th class=center><input type=checkbox data-all aria-label='Бүгдийг сонгох'></th>"
+                     "<th>Код</th><th>Хичээлийн нэр</th><th>Кр</th><th>Төлөвлөгөө</th><th>Анги</th><th>Оюутан</th>"
+                     f"<th>Багш</th></tr></thead><tbody>{''.join(lines)}</tbody></table></div>")
+            cards.append(card(f"{label} улирал", table))
+        if not rows:
+            cards.append(card("Хичээл алга", "<p>Энэ улирлын сургалтын төлөвлөгөөнд хичээл алга. "
+                                           f"<a href='{base}/admin/majors'>Мэргэжил, төлөвлөгөө</a>-д нэмнэ үү.</p>"))
+        form = (
+            f"<form method=post action='{base}/admin/planner?semester={quote(semester.code)}'>{csrf_input(cookie)}"
+            f"<div class=stack>{''.join(cards)}</div>"
+            "<div class=savebar><span class=muted>Чагталсан хичээлийн анги бүрт тухайн курсын оюутнууд элсэнэ. "
+            "Чагтыг авбал тэр хичээлийн ангиуд энэ улирлаас хасагдана (Moodle-оос хасагдахгүй).</span>"
+            "<button class='btn big-btn'>Хадгалах</button></div></form>"
+            "<script>document.querySelectorAll('input[data-all]').forEach(function(all){"
+            "all.addEventListener('change',function(){all.closest('table')"
+            ".querySelectorAll('input[name^=\"on:\"]:not(:disabled)').forEach(function(box){box.checked=all.checked;});});"
+            "});</script>"
+        )
+        intro = (f"<p class=muted>{escape(semester.name)}: сургалтын төлөвлөгөөний "
+                 f"{', '.join(dict.fromkeys(r.label for r in rows)) or '—'} улирлын хичээлүүд.</p>")
+        body = (semester_tabs("/admin/planner", semester.code) + notice + error_html + intro + form
+                + f"<br>{card('Дараа нь', moodle_button(semester.code))}")
+        return admin_page(request, cookie, "Хичээл сонгох", body, back=(f"{base}/admin", "Сургалтын алба"),
+                          status=status, active="admin-planner")
+
+    @app.get("/admin/planner", response_class=HTMLResponse)
+    def planner_get(request: Request):
+        cookie = session(request)
+        if not cookie:
+            return go("/admin/login")
+        semester = chosen_semester(request)
+        if semester is None:
+            return go("/admin")
+        return planner_page(request, cookie, semester)
+
+    @app.post("/admin/planner")
+    async def planner_post(request: Request):
+        result = await posted(request)
+        if isinstance(result, Response):
+            return result
+        cookie, form = result
+        semester = chosen_semester(request)
+        if semester is None:
+            return go("/admin")
+        rows = planner.rows(store.catalogue, semester.code)
+        chosen = {r.subject.code: form.get(f"teacher:{r.subject.code}", "").strip()
+                  for r in rows if form.get(f"on:{r.subject.code}") and r.groups}
+        outcome: list[planner.Result] = []
+
+        def edit(raw: dict) -> None:
+            done = planner.apply(raw, semester.code, rows, chosen,
+                                 lambda subject, group, taken: class_id_for(semester.code, subject, group, taken))
+            outcome.append(done)
+            if done.errors:
+                raise DataError("; ".join(done.errors))
+
+        try:
+            store.change(edit)
+        except DataError as exc:
+            errors = outcome[0].errors if outcome and outcome[0].errors else [str(exc)]
+            return planner_page(request, cookie, semester, chosen, errors, status=400)
+        done = outcome[0]
+        return go(f"/admin/planner?semester={quote(semester.code)}&done=planned"
+                  f"&c={done.created}&u={done.updated}&r={done.removed}")
 
     @app.get("/admin/moodle-users.csv")
     def moodle_users(request: Request):

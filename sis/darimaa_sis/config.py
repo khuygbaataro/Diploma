@@ -46,6 +46,8 @@ class Settings:
     secret_key: str = ""
     # Send the login cookie only over HTTPS. Turn on where the site is served over HTTPS.
     cookie_secure: bool = False
+    # The address of the Moodle site, for the button that opens its sync page. Empty: no button.
+    moodle_url: str = ""
 
     @classmethod
     def load(cls, env_file: str | os.PathLike[str] | None = None) -> "Settings":
@@ -70,7 +72,16 @@ class Settings:
             admin_password=value("SIS_ADMIN_PASSWORD"),
             secret_key=value("SIS_SECRET_KEY"),
             cookie_secure=value("SIS_COOKIE_SECURE").lower() in ("1", "true", "yes", "on"),
+            moodle_url=clean_moodle_url(value("SIS_MOODLE_URL")),
         )
+
+
+def clean_moodle_url(url: str) -> str:
+    """An http(s) address without the last slash, or "" when it is not one."""
+    url = url.strip().rstrip("/")
+    if not url.startswith(("https://", "http://")) or any(c in url for c in "'\"<> "):
+        return ""
+    return url
 
 
 def clean_base_path(path: str) -> str:

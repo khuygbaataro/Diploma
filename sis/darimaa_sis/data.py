@@ -11,6 +11,9 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+# The longest group name.
+MAX_GROUP = 40
+
 DAYS = {1: "Даваа", 2: "Мягмар", 3: "Лхагва", 4: "Пүрэв", 5: "Баасан", 6: "Бямба", 7: "Ням"}
 TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -44,6 +47,8 @@ class Person:
     firstname: str
     # The code of the major, for students. Empty for teachers.
     major: str = ""
+    # The class group of a student, such as ПХ27-1. Empty: the planner makes one from the major.
+    group: str = ""
 
     @property
     def short_name(self) -> str:
@@ -72,6 +77,8 @@ class Major:
     department: str
     school: str
     plan: tuple[Term, ...]
+    # A short name for group names, such as ПХ. Empty: the code.
+    short: str = ""
 
 
 @dataclass(frozen=True)
@@ -226,12 +233,16 @@ class Catalogue:
 
     @classmethod
     def _person(cls, item: dict, what: str) -> Person:
-        major = item.get("major", "") if isinstance(item, dict) else ""
+        def optional(key: str) -> str:
+            value = item.get(key, "") if isinstance(item, dict) else ""
+            return value.strip()[:MAX_GROUP] if isinstance(value, str) else ""
+
         return Person(
             cls._code(item, "code", what),
             cls._text(item, "lastname", what),
             cls._text(item, "firstname", what),
-            major.strip() if isinstance(major, str) else "",
+            optional("major"),
+            optional("group"),
         )
 
     @classmethod
@@ -254,7 +265,8 @@ class Catalogue:
             value = item.get(key, "")
             return value.strip() if isinstance(value, str) else ""
 
-        return Major(code, cls._text(item, "name", "major"), optional("department"), optional("school"), tuple(terms))
+        return Major(code, cls._text(item, "name", "major"), optional("department"), optional("school"), tuple(terms),
+                     optional("short")[:MAX_GROUP])
 
     @classmethod
     def _lesson(cls, item: dict, class_id: str) -> Lesson:

@@ -89,7 +89,8 @@ def layout(base: str, catalogue: Catalogue, title: str, body: str, active: str =
     week = week_of(semester, now)
     code = semester.code if semester else ""
     admin_items = (
-        sub("admin", "Удирдлагын нүүр", "/admin") + sub("admin-classes", "Ангиуд", "/admin/classes")
+        sub("admin", "Удирдлагын нүүр", "/admin") + sub("admin-planner", "Хичээл сонгох", "/admin/planner")
+        + sub("admin-classes", "Ангиуд", "/admin/classes")
         + sub("admin-majors", "Мэргэжил, төлөвлөгөө", "/admin/majors") + sub("admin-subjects", "Хичээлүүд", "/admin/subjects")
         + sub("admin-teachers", "Багш нар", "/admin/teachers") + sub("admin-students", "Оюутнууд", "/admin/students")
         + sub("admin-semesters", "Улирлууд", "/admin/semesters")
@@ -243,9 +244,25 @@ font-weight:600;cursor:pointer}.btn:hover{text-decoration:none;background:#163f7
 .btn.light{background:var(--primary-light);color:var(--primary)}
 button.link{background:none;border:0;color:var(--primary);font:inherit;font-weight:600;cursor:pointer;padding:0}
 .error{color:#c62828}.ok{background:#e8f5e9;border:1px solid #b9dfbc;padding:8px 12px;border-radius:6px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:4px}
+.step .card-body{padding:22px;position:relative}.step h3{margin:0 0 6px;font-size:17px}
+.step-no{display:inline-flex;width:30px;height:30px;border-radius:50%;background:var(--primary-light);color:var(--primary);
+align-items:center;justify-content:center;font-weight:800;margin-bottom:10px}
+.step.primary{border-color:#bcd0f0;box-shadow:0 6px 18px rgba(27,79,156,.10)}.step.primary .step-no{background:var(--primary);color:#fff}
+.step-num{font-size:15px}.step-num b{font-size:22px;color:var(--primary)}
+.big-btn{padding:11px 22px;font-size:15px}
+.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:10px}
+.tile{display:block;background:var(--bg);border-radius:8px;padding:12px 14px;color:var(--text)}.tile:hover{text-decoration:none;
+background:var(--primary-light)}.tile small{display:block;color:var(--muted);font-weight:600}.tile b{font-size:24px;color:var(--primary)}
+.table.plan td{vertical-align:middle}.table.plan select{min-width:190px;padding:5px 8px}.center{text-align:center}
+.table.plan input[type=checkbox]{width:18px;height:18px}.table tr.off td{color:var(--muted);background:#fcfcfd}.small{font-size:13px}
+.savebar{position:sticky;bottom:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:16px;
+background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px 16px;margin-top:16px;
+box-shadow:0 -4px 14px rgba(0,0,0,.06)}
 .bottom{display:none}
 @media (max-width:900px){.side{display:none}.top{left:0;padding:0 16px}.main{margin-left:0;padding:80px 14px 96px}
-.row,.row.three{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}
+.row,.row.three,.steps{grid-template-columns:1fr}.stats,.tiles{grid-template-columns:repeat(2,1fr)}
+.savebar{bottom:64px;flex-direction:column;align-items:stretch}
 .bottom{display:flex;position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--border);
 box-shadow:0 -4px 14px rgba(0,0,0,.08);z-index:30}.bottom a{flex:1;display:flex;flex-direction:column;align-items:center;
 padding:8px 2px;font-size:11px;font-weight:600;color:var(--muted)}.bottom a:hover{text-decoration:none;color:var(--primary)}}

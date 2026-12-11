@@ -140,7 +140,7 @@ def test_add_and_edit_a_student_and_a_subject(client, tmp_path):
                            data={"csrf": token, "code": "B270910099", "lastname": "Дорж", "firstname": "Ану",
                                  "major": "09"})
     assert response.status_code == 303
-    assert {"code": "B270910099", "lastname": "Дорж", "firstname": "Ану", "major": "09"} in saved(tmp_path)["students"]
+    assert {"code": "B270910099", "lastname": "Дорж", "firstname": "Ану", "major": "09", "group": ""} in saved(tmp_path)["students"]
 
     # A code that exists, in other capitals, is refused.
     token = csrf(client, "/admin/students/new")
@@ -224,7 +224,8 @@ def test_helpers():
                        {"day": 2, "start": "09:40", "end": "11:10", "room": ""}]
     assert parse_schedule("Даваа 10:00-09:00")[1]
     assert parse_codes("A1, b2\nzz", ["a1", "B2"]) == (["a1", "B2"], ["zz"])
-    assert class_id_for("2026-1", "SW101", "Япон 1", set()) == "2026-1-SW101-1"
+    assert class_id_for("2026-1", "SW101", "Япон 1", set()) == "2026-1-SW101-Yapon-1"
+    assert class_id_for("2026-1", "S.MTM131", "ПХ27-1", set()) == "2026-1-S.MTM131-PH27-1"
     assert class_id_for("2026-1", "SW101", "1A", {"2026-1-sw101-1a"}) == "2026-1-SW101-1A-2"
 
 
@@ -298,8 +299,8 @@ def test_moodle_users_csv(client):
     assert "attachment" in response.headers["content-disposition"]
     lines = response.text.splitlines()
     assert lines[0] == "username,firstname,lastname,email,idnumber"
-    assert "f.cs01,Сарангэрэл,Болд,f.cs01@example.com,F.CS01" in lines
-    assert any(line.startswith("b270910001,") and line.endswith(",b270910001@example.com,B270910001")
+    assert "f.cs01,Сарангэрэл,Болд,f.cs01@example.invalid,F.CS01" in lines
+    assert any(line.startswith("b270910001,") and line.endswith(",b270910001@example.invalid,B270910001")
                for line in lines)
     # 15 teachers and 80 students, each once.
     assert len(lines) == 1 + 15 + 80
