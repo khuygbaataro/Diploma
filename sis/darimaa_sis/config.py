@@ -33,6 +33,8 @@ class Settings:
     api_token: str = ""
     # The JSON file with the semesters, subjects, teachers, students and classes.
     data_file: Path = DEFAULT_DATA
+    # The path the pages are served under behind a proxy, such as /darimaa-sis. Empty at the root.
+    base_path: str = ""
 
     @classmethod
     def load(cls, env_file: str | os.PathLike[str] | None = None) -> "Settings":
@@ -43,4 +45,14 @@ class Settings:
             return os.environ.get(name, file_values.get(name, "")).strip()
 
         data = value("SIS_DATA_FILE")
-        return cls(api_token=value("SIS_API_TOKEN"), data_file=Path(data) if data else DEFAULT_DATA)
+        return cls(
+            api_token=value("SIS_API_TOKEN"),
+            data_file=Path(data) if data else DEFAULT_DATA,
+            base_path=clean_base_path(value("SIS_BASE_PATH")),
+        )
+
+
+def clean_base_path(path: str) -> str:
+    """Turns "darimaa-sis/" or "/darimaa-sis" into "/darimaa-sis", and "/" or "" into ""."""
+    path = path.strip().strip("/")
+    return f"/{path}" if path else ""

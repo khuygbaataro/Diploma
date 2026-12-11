@@ -17,7 +17,7 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from . import __version__
-from .config import Settings
+from .config import Settings, clean_base_path
 from .data import DAYS, Catalogue, SchoolClass, Semester
 
 API_PREFIX = "/api/v1"
@@ -27,6 +27,11 @@ def create_app(settings: Settings | None = None, catalogue: Catalogue | None = N
     settings = settings or Settings.load()
     catalogue = catalogue or Catalogue.from_file(settings.data_file)
     app = FastAPI(title="Darimaa SIS demo", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
+    # Links in the pages start with this, so they work behind a proxy path such as /darimaa-sis/.
+    base = escape(quote(clean_base_path(settings.base_path)))
+
+    def page(title: str, body: str, back: tuple[str, str] | None = None) -> str:
+        return render_page(base, title, body, back)
 
     def check_token(authorization: str | None) -> None:
         if not settings.api_token:
@@ -65,7 +70,7 @@ def create_app(settings: Settings | None = None, catalogue: Catalogue | None = N
     @app.get("/", response_class=HTMLResponse)
     def home() -> str:
         rows = "".join(
-            f"<li><a href='/semesters/{quote(s.code)}'>{escape(s.name)}</a>"
+            f"<li><a href='{base}/semesters/{quote(s.code)}'>{escape(s.name)}</a>"
             f"{' <span class=tag>Одоогийн</span>' if s.current else ''}"
             f" <span class=muted>({escape(s.startdate)} – {escape(s.enddate)})</span></li>"
             for s in catalogue.semesters
@@ -79,7 +84,7 @@ def create_app(settings: Settings | None = None, catalogue: Catalogue | None = N
         rows = "".join(
             "<tr>"
             f"<td>{escape(c.subject.code)}</td>"
-            f"<td><a href='/classes/{quote(c.id)}'>{escape(c.subject.name)}</a></td>"
+            f"<td><a href='{base}/classes/{quote(c.id)}'>{escape(c.subject.name)}</a></td>"
             f"<td>{escape(c.teacher.short_name)}</td>"
             f"<td>{escape(c.group)}</td>"
             f"<td>{lessons_text(c)}</td>"
@@ -88,11 +93,11 @@ def create_app(settings: Settings | None = None, catalogue: Catalogue | None = N
             for c in classes
         )
         body = (
-            f"<p><a href='/semesters/{quote(code)}/schedule'>Долоо хоногийн хуваарь</a></p>"
+            f"<p><a href='{base}/semesters/{quote(code)}/schedule'>Долоо хоногийн хуваарь</a></p>"
             "<table><thead><tr><th>Код</th><th>Хичээл</th><th>Багш</th><th>Анги</th><th>Хуваарь</th>"
             f"<th>Оюутан</th></tr></thead><tbody>{rows}</tbody></table>"
         )
-        return page(semester.name, body, back=("/", "Улирлууд"))
+        return page(semester.name, body, back=(f"{base}/", "Улирлууд"))
 
     @app.get("/semesters/{code}/schedule", response_class=HTMLResponse)
     def schedule_page(code: str, group: str = "") -> str:
@@ -100,11 +105,11 @@ def create_app(settings: Settings | None = None, catalogue: Catalogue | None = N
         groups = catalogue.groups_of(code)
         classes = [c for c in catalogue.classes_of(code) if not group or c.group == group]
         links = " · ".join(
-            f"<a href='/semesters/{quote(code)}/schedule?group={quote(g)}'"
+            f"<a href='{base}/semesters/{quote(code)}/schedule?group={quote(g)}'"
             f"{' class=current' if g == group else ''}>{escape(g)}</a>"
             for g in groups
         )
-        everyone = f"<a href='/semesters/{quote(code)}/schedule'{'' if group else ' class=current'}>Бүгд</a>"
+        everyone = f"<a href='{base}/semesters/{quote(code)}/schedule'{'' if group else ' class=current'}>Бүгд</a>"
         days = []
         for day, name in DAYS.items():
             lessons = sorted(
@@ -115,14 +120,14 @@ def create_app(settings: Settings | None = None, catalogue: Catalogue | None = N
                 continue
             items = "".join(
                 f"<li><b>{escape(lesson.start)}–{escape(lesson.end)}</b> "
-                f"<a href='/classes/{quote(c.id)}'>{escape(c.subject.name)}</a> "
+                f"<a href='{base}/classes/{quote(c.id)}'>{escape(c.subject.name)}</a> "
                 f"<span class=muted>{escape(c.group)} · {escape(c.teacher.short_name)}"
                 f"{' · ' + escape(lesson.room) if lesson.room else ''}</span></li>"
                 for lesson, c in lessons
             )
             days.append(f"<h3>{escape(name)}</h3><ul class=list>{items}</ul>")
         body = f"<p>Анги: {everyone} · {links}</p>" + ("".join(days) or "<p>Хичээл алга.</p>")
-        return page(f"Хуваарь — {semester.name}", body, back=(f"/semesters/{quote(code)}", semester.name))
+        return page(f"Хуваарь — {semester.name}", body, back=(f"{base}/semesters/{quote(code)}", semester.name))
 
     @app.get("/classes/{class_id}", response_class=HTMLResponse)
     def class_page(class_id: str) -> str:
@@ -146,7 +151,7 @@ def create_app(settings: Settings | None = None, catalogue: Catalogue | None = N
             "<table><thead><tr><th>№</th><th>Код</th><th>Овог</th><th>Нэр</th></tr></thead>"
             f"<tbody>{students}</tbody></table>"
         )
-        return page(f"{cls.subject.name} — {cls.group}", body, back=(f"/semesters/{quote(cls.semester)}", semester.name))
+        return page(f"{cls.subject.name} — {cls.group}", body, back=(f"{base}/semesters/{quote(cls.semester)}", semester.name))
 
     return app
 
@@ -198,14 +203,14 @@ dt{font-weight:600;margin-top:8px}dd{margin:2px 0 0 0}
 """
 
 
-def page(title: str, body: str, back: tuple[str, str] | None = None) -> str:
+def render_page(base: str, title: str, body: str, back: tuple[str, str] | None = None) -> str:
     crumb = f"<p><a href='{back[0]}'>← {escape(back[1])}</a></p>" if back else ""
     return (
         "<!DOCTYPE html><html lang=mn><head><meta charset=utf-8>"
         "<meta name=viewport content='width=device-width,initial-scale=1'>"
         "<meta name=robots content='noindex,nofollow'>"
         f"<title>{escape(title)} · Оюутны веб (демо)</title><style>{STYLE}</style></head><body>"
-        "<header><a href='/'>Оюутны веб (демо)</a></header><main>"
+        f"<header><a href='{base}/'>Оюутны веб (демо)</a></header><main>"
         "<p class=demo>Энэ бол туршилтын сайт. Бүх нэр, анги, хуваарь зохиомол.</p>"
         f"{crumb}<h1>{escape(title)}</h1>{body}</main></body></html>"
     )

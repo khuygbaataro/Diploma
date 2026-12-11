@@ -82,3 +82,15 @@ def test_settings(tmp_path, monkeypatch):
     monkeypatch.setenv("SIS_API_TOKEN", "from-env")
     assert Settings.load(env).api_token == "from-env"
     assert Settings.load(tmp_path / "missing.env").data_file == DEFAULT_DATA
+
+
+def test_base_path_setting(tmp_path, monkeypatch):
+    from darimaa_sis.config import Settings, clean_base_path
+
+    for name in ("SIS_API_TOKEN", "SIS_DATA_FILE", "SIS_BASE_PATH"):
+        monkeypatch.delenv(name, raising=False)
+    env = tmp_path / ".env"
+    env.write_text("SIS_BASE_PATH=/darimaa-sis/\n", encoding="utf-8")
+    assert Settings.load(env).base_path == "/darimaa-sis"
+    assert clean_base_path("/") == ""
+    assert clean_base_path(" darimaa-sis ") == "/darimaa-sis"

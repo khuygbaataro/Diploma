@@ -31,7 +31,8 @@ venv/bin/uvicorn --factory darimaa_sis.app:create_app --host 127.0.0.1 --port 82
 Тест: `venv/bin/pytest`
 
 Moodle-ийн curl хамгаалалт `localhost`, `127.0.0.1` руу хандахыг хориглодог. Тиймээс Moodle-оос
-холбогдохдоо оюутны вебийг нийтийн домэйн нэрээр (жишээ нь `https://sis.example.edu.mn`) нээнэ.
+холбогдохдоо оюутны вебийг нийтийн хаягаар нээнэ: тусдаа домэйн (`https://sis.example.edu.mn`) эсвэл
+ботын адил Moodle-ийн домэйн дээрх зам (`https://moodle.example.edu.mn/darimaa-sis`).
 
 ## API
 
@@ -77,25 +78,39 @@ Moodle-ийн curl хамгаалалт `localhost`, `127.0.0.1` руу ханд
 
 ## Сервер дээр байршуулах
 
-Ботын адил `/opt/darimaa-sis`-д, `darimaa` хэрэглэгчээр ажиллана. Доорх `[...]`-г өөрийнхөөрөө солино.
+Ботын адил `/opt/darimaa-sis`-д, `darimaa` хэрэглэгчээр, Moodle-ийн домэйны `/darimaa-sis/` замд
+ажиллана. Шинэ домэйн, сертификат хэрэггүй. `[...]`-г өөрийнхөөрөө солино.
 
-```bash
-sudo rsync -a /opt/darimaa-src/sis/ /opt/darimaa-sis/
-sudo python3 -m venv /opt/darimaa-sis/venv
-sudo /opt/darimaa-sis/venv/bin/pip install -r /opt/darimaa-sis/requirements.txt
-sudo cp /opt/darimaa-sis/.env.example /opt/darimaa-sis/.env
-sudo nano /opt/darimaa-sis/.env                  # SIS_API_TOKEN
-sudo chown -R darimaa:darimaa /opt/darimaa-sis
-sudo chmod 600 /opt/darimaa-sis/.env
-sudo cp /opt/darimaa-sis/deploy/darimaa-sis.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now darimaa-sis
-curl http://127.0.0.1:8200/healthz
-```
+1. Суулгаж, тохируулах:
 
-Дараа нь вэб сервер дээр `[sis.your-domain]` домэйныг `127.0.0.1:8200` руу дамжуулж (ботын
-`bot/deploy/*.conf`-ийн адил), HTTPS сертификат авна. Moodle-д: *Site administration > Courses >
-Оюутны веб* — хаяг `https://[sis.your-domain]`, токен `.env`-ийн `SIS_API_TOKEN`.
+   ```bash
+   sudo rsync -a /opt/darimaa-src/sis/ /opt/darimaa-sis/
+   sudo python3 -m venv /opt/darimaa-sis/venv
+   sudo /opt/darimaa-sis/venv/bin/pip install -r /opt/darimaa-sis/requirements.txt
+   sudo cp /opt/darimaa-sis/.env.example /opt/darimaa-sis/.env
+   python3 -c "import secrets; print(secrets.token_urlsafe(32))"   # токен үүсгэнэ
+   sudo nano /opt/darimaa-sis/.env       # SIS_API_TOKEN=<токен>, SIS_BASE_PATH=/darimaa-sis
+   sudo chown -R darimaa:darimaa /opt/darimaa-sis
+   sudo chmod 600 /opt/darimaa-sis/.env
+   ```
+
+2. Үйлчилгээ болгон асаах:
+
+   ```bash
+   sudo cp /opt/darimaa-sis/deploy/darimaa-sis.service /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now darimaa-sis
+   curl http://127.0.0.1:8200/healthz          # {"ok":true}
+   ```
+
+3. Apache: `deploy/apache-darimaa-sis.conf`-ийн хоёр мөрийг Moodle-ийн `<VirtualHost *:443>`
+   дотор, ботын `ProxyPass /darimaa-bot/` мөрийн доор нэмээд `sudo apachectl configtest && sudo
+   systemctl reload apache2`. Хөтөч дээр `https://[moodle-domain]/darimaa-sis/` нээгдэнэ.
+
+4. Moodle: *Site administration > Courses > Оюутны веб* — хаяг `https://[moodle-domain]/darimaa-sis`,
+   токен `.env`-ийн `SIS_API_TOKEN`. Дараа нь *Оюутны вебээс хичээл үүсгэх* хуудсанд «Шалгах».
+
+Тусдаа домэйн ашиглах бол `SIS_BASE_PATH`-ийг хоосон үлдээж, домэйныг `127.0.0.1:8200` руу дамжуулна.
 
 Цаашид `sudo bash /opt/darimaa-src/tools/server_update.sh` оюутны вебийг ч шинэчилнэ
 (`/opt/darimaa-sis/venv` байвал). `.env`, `data.json` хадгалагдана.

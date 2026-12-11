@@ -81,3 +81,20 @@ def test_pages_need_no_token_and_escape_text(client):
     missing = client.get("/classes/%3Cscript%3E")
     assert missing.status_code == 404
     assert "<script>" not in missing.text
+
+
+def test_pages_behind_a_proxy_path():
+    client = TestClient(create_app(Settings(api_token=TOKEN, base_path="darimaa-sis/")))
+    home = client.get("/").text
+    assert "href='/darimaa-sis/semesters/2026-1'" in home
+    assert "href='/darimaa-sis/'" in home
+    semester = client.get("/semesters/2026-1").text
+    assert "href='/darimaa-sis/classes/" in semester
+    assert "href='/darimaa-sis/semesters/2026-1/schedule'" in semester
+    assert "href='/semesters/" not in semester
+    # The API does not change: the proxy takes the path off before the request arrives.
+    assert client.get("/api/v1/semesters", headers=AUTH).status_code == 200
+
+
+def test_pages_at_the_root(client):
+    assert "href='/semesters/2026-1'" in client.get("/").text
