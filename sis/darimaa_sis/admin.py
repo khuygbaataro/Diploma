@@ -10,8 +10,10 @@ one address lock that address out for 15 minutes.
 from __future__ import annotations
 
 import base64
+import csv
 import hashlib
 import hmac
+import io
 import json
 import re
 import time
@@ -321,6 +323,26 @@ def field_html(name: str, label: str, kind: str, value, error: str = "", help_te
     return f"<label for='f-{name}'>{escape(label)}</label>{control}{help_html}{error_html}"
 
 
+# Moodle needs an email address for every account. The demo has none, so the addresses are made up
+# on a domain that is reserved for examples and never delivers mail.
+EMAIL_DOMAIN = "example.com"
+
+
+def moodle_users_csv(catalogue) -> str:
+    """Teachers, then students, in the columns of Moodle's Upload users page.
+
+    The username is the code in small letters, as Moodle keeps usernames; the plugin finds people by
+    username, without minding capitals. The idnumber keeps the code as it is.
+    """
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(["username", "firstname", "lastname", "email", "idnumber"])
+    for person in list(catalogue.teachers) + list(catalogue.students):
+        username = person.code.lower()
+        writer.writerow([username, person.firstname, person.lastname, f"{username}@{EMAIL_DOMAIN}", person.code])
+    return out.getvalue()
+
+
 def cell_html(item: dict, key: str, kind: str) -> str:
     value = item.get(key, "")
     if kind == "bool":
@@ -445,13 +467,24 @@ def add_admin_routes(app: FastAPI, store: Store, settings: Settings, base: str,
             for kind, count in counts.items()
         )
         moodle = (
-            "<p>Өөрчилсний дараа Moodle-ийн <b>Site administration › Courses › Оюутны вебээс хичээл үүсгэх</b> "
+            "<p><b>1. Данс.</b> Moodle-д багш, оюутны данс байх ёстой: Moodle хичээл үүсгэхдээ данс үүсгэдэггүй. "
+            f"<a href='{base}/admin/moodle-users.csv'>Дансны CSV татах</a> → Moodle-ийн <b>Site administration › "
+            "Users › Upload users</b>-д оруулна. Нэвтрэх нэр нь код (жижиг үсгээр), ID number нь код.</p>"
+            "<p><b>2. Хичээл.</b> Өөрчилсний дараа Moodle-ийн <b>Site administration › Courses › Оюутны вебээс хичээл үүсгэх</b> "
             "хуудсанд улирлаа сонгоод «Шалгах» дарна. Moodle шинэ хичээл, бүлэг, багш, оюутныг нэмнэ. "
             "Энд устгасан зүйлийг Moodle-оос хасахгүй: тэнд гараар хасна.</p>"
         )
         body = ("<div class=row>" + card("Бүртгэл", f"<ul class=list>{items}</ul>") + card("Moodle-тэй холбох", moodle)
                 + "</div>")
         return admin_page(request, cookie, "Сургалтын алба", body)
+
+    @app.get("/admin/moodle-users.csv")
+    def moodle_users(request: Request):
+        """Every teacher and student as a file for Moodle's Upload users page."""
+        if not session(request):
+            return go("/admin/login")
+        return Response(moodle_users_csv(store.catalogue), media_type="text/csv; charset=utf-8", headers={
+            "Content-Disposition": "attachment; filename=moodle-users.csv", "Cache-Control": "no-store"})
 
     # Classes.
 

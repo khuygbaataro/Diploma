@@ -286,3 +286,20 @@ def test_admin_pages_use_the_menu(client):
     assert "class='menu-sub active' href='/admin/teachers'" in page
     assert "Гарах" in page and "admin" in page
     assert "F.CS01" in page
+
+
+def test_moodle_users_csv(client):
+    assert client.get("/admin/moodle-users.csv").headers["location"] == "/admin/login"
+    login(client)
+    assert "/admin/moodle-users.csv" in client.get("/admin").text
+    response = client.get("/admin/moodle-users.csv")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    assert "attachment" in response.headers["content-disposition"]
+    lines = response.text.splitlines()
+    assert lines[0] == "username,firstname,lastname,email,idnumber"
+    assert "f.cs01,Сарангэрэл,Болд,f.cs01@example.com,F.CS01" in lines
+    assert any(line.startswith("b270910001,") and line.endswith(",b270910001@example.com,B270910001")
+               for line in lines)
+    # 15 teachers and 80 students, each once.
+    assert len(lines) == 1 + 15 + 80
