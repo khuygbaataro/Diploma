@@ -1,5 +1,20 @@
 # Changes
 
+## 0.13.0 (2026-12-11)
+
+Courses from the student information system, named and filed as students know them.
+
+- Course names: the full name is the subject, and the short name tells the subject code, the
+  semester and the teacher, such as `F.CSA316 - 26/27A (Ж.Алимаа)`.
+- Semester codes such as `2026-1` (autumn) and `2026-2` (spring) put the courses into a season
+  category (*Намрын улирал*, *Хаврын улирал*) inside a category for the academic year
+  (*2026–2027 оны хичээлийн жил*). Other codes keep one category named after the semester.
+- New setting *Create missing accounts* (off by default): teachers and students without an account
+  get a manual account when the semester is applied (username: the code in small letters, ID
+  number: the code, a made-up `example.invalid` address, a random password), and are enrolled. A
+  code that is already someone's username gets no account. The preview lists the new accounts.
+- The `sis_synced` event counts the new accounts.
+
 ## 0.12.0 (2026-12-10)
 
 Courses from the student information system: the training manager sets up a semester in Moodle

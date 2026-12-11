@@ -142,9 +142,13 @@ if ($plan) {
     $counts = $plan->counts();
     $lines = [];
     if ($counts['newcategory']) {
-        $lines[] = get_string('sis_count_newcategory', 'local_darimaa', format_string($plan->category['name']));
+        $categoryname = $plan->category['name'];
+        if ($plan->yearcategory) {
+            $categoryname = $plan->yearcategory['name'] . ' / ' . $categoryname;
+        }
+        $lines[] = get_string('sis_count_newcategory', 'local_darimaa', format_string($categoryname));
     }
-    foreach (['newcourses', 'existingcourses', 'newgroups', 'teachers', 'students', 'members'] as $key) {
+    foreach (['newusers', 'newcourses', 'existingcourses', 'newgroups', 'teachers', 'students', 'members'] as $key) {
         if ($counts[$key]) {
             $lines[] = get_string('sis_count_' . $key, 'local_darimaa', $counts[$key]);
         }
@@ -164,6 +168,9 @@ if ($plan) {
         ];
         foreach ($plan->courses as $row) {
             $course = s($row['fullname']);
+            if ($row['shortname'] !== '') {
+                $course .= html_writer::div(s($row['shortname']), 'text-muted small');
+            }
             if ($row['courseid']) {
                 $course = html_writer::link(new url('/course/view.php', ['id' => $row['courseid']]), $course);
             } else {
@@ -173,7 +180,7 @@ if ($plan) {
             if ($row['teacherstate'] !== plan::FOUND) {
                 $teacher .= html_writer::div(
                     get_string('sis_teacher_' . $row['teacherstate'], 'local_darimaa', s($row['teachercode'])),
-                    'text-danger small'
+                    $row['teacherstate'] === plan::CREATE ? 'text-info small' : 'text-danger small'
                 );
             }
             $changes = [];
@@ -193,6 +200,24 @@ if ($plan) {
                 s(implode(', ', array_column($row['groups'], 'name'))),
                 $row['students'],
                 $changes ? implode(html_writer::empty_tag('br'), $changes) : get_string('sis_change_none', 'local_darimaa'),
+            ];
+        }
+        echo html_writer::table($table);
+    }
+
+    if ($plan->newusers) {
+        $table = new html_table();
+        $table->caption = get_string('sis_newusers', 'local_darimaa', count($plan->newusers));
+        $table->head = [
+            get_string('sis_col_code', 'local_darimaa'),
+            get_string('sis_col_name', 'local_darimaa'),
+            get_string('sis_col_who', 'local_darimaa'),
+        ];
+        foreach ($plan->newusers as $user) {
+            $table->data[] = [
+                s($user['code']),
+                s(trim($user['lastname'] . ' ' . $user['firstname'])),
+                get_string('sis_who_' . $user['who'], 'local_darimaa'),
             ];
         }
         echo html_writer::table($table);

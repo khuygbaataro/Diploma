@@ -25,6 +25,7 @@ namespace local_darimaa\event;
  *      Extra information about the event.
  *
  *      - string semester: the semester code.
+ *      - int users: accounts created (missing in events of version 0.12).
  *      - int courses: courses created.
  *      - int groups: groups created.
  *      - int teachers: teachers enrolled or given the teacher role.
@@ -61,7 +62,8 @@ class sis_synced extends \core\event\base {
      */
     public function get_description() {
         return "The user with id '{$this->userid}' applied the semester '{$this->other['semester']}' of the student " .
-            "information system: {$this->other['courses']} course(s) and {$this->other['groups']} group(s) created, " .
+            "information system: " . ($this->other['users'] ?? 0) . " account(s), {$this->other['courses']} course(s) and " .
+            "{$this->other['groups']} group(s) created, " .
             "{$this->other['teachers']} teacher(s) and {$this->other['students']} student(s) enrolled.";
     }
 

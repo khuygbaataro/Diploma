@@ -20,8 +20,9 @@ use core\exception\moodle_exception;
 use local_darimaa\local\enrol_by_code;
 
 /**
- * Applies a plan that a person checked: creates the category, the courses and the groups, and
- * enrols the teachers and the students with manual enrolment. All or nothing, in one transaction.
+ * Applies a plan that a person checked: creates the categories, the accounts the plan allows, the
+ * courses and the groups, and enrols the teachers and the students with manual enrolment. All or
+ * nothing, in one transaction.
  *
  * New courses are hidden from students: their teacher shows the course when it is ready.
  *
@@ -54,15 +55,16 @@ class sync {
      *
      * @param plan $plan The plan.
      * @param int $userid The person who confirmed it.
-     * @return array courses, groups, teachers, students and members: the numbers created, enrolled and added.
+     * @return array users, courses, groups, teachers, students and members: the numbers created, enrolled and added.
      * @throws moodle_exception When manual enrolment is off, or a role or a course's manual enrolment is missing.
      */
     public static function apply(plan $plan, int $userid): array {
         global $CFG, $DB;
         require_once($CFG->dirroot . '/course/lib.php');
         require_once($CFG->dirroot . '/group/lib.php');
+        require_once($CFG->dirroot . '/user/lib.php');
 
-        $done = ['courses' => 0, 'groups' => 0, 'teachers' => 0, 'students' => 0, 'members' => 0];
+        $done = ['users' => 0, 'courses' => 0, 'groups' => 0, 'teachers' => 0, 'students' => 0, 'members' => 0];
         if (!$plan->has_changes()) {
             return $done;
         }
@@ -82,11 +84,25 @@ class sync {
         $transaction = $DB->start_delegated_transaction();
         $categoryid = $plan->category['id'];
         if (!$categoryid) {
+            $parent = $plan->category['parent'];
+            if ($plan->yearcategory) {
+                $parent = $plan->yearcategory['id'] ?: (int) \core_course_category::create([
+                    'name' => $plan->yearcategory['name'],
+                    'idnumber' => $plan->yearcategory['idnumber'],
+                    'parent' => $plan->yearcategory['parent'],
+                ])->id;
+            }
             $categoryid = (int) \core_course_category::create([
                 'name' => $plan->category['name'],
                 'idnumber' => $plan->category['idnumber'],
-                'parent' => $plan->category['parent'],
+                'parent' => $parent,
             ])->id;
+        }
+
+        $newids = [];
+        foreach ($plan->newusers as $key => $user) {
+            $newids[$key] = self::create_user($user);
+            $done['users']++;
         }
 
         foreach ($plan->courses as $row) {
@@ -126,6 +142,9 @@ class sync {
                 $done['groups'] += $group['groupid'] ? 0 : 1;
             }
 
+            if ($row['teacherstate'] === plan::CREATE) {
+                $row['teacheruserid'] = $newids[\core_text::strtolower($row['teachercode'])];
+            }
             if ($row['teacheraction'] === plan::TEACHER_ENROL) {
                 $manual->enrol_user($instance, $row['teacheruserid'], $teacherrole->id);
                 $done['teachers']++;
@@ -134,11 +153,16 @@ class sync {
                 $done['teachers']++;
             }
 
-            foreach ($row['enrol'] as $studentid) {
+            $enrol = array_merge($row['enrol'], array_map(static fn($key): int => $newids[$key], $row['newstudents']));
+            foreach ($enrol as $studentid) {
                 $manual->enrol_user($instance, $studentid, $studentrole->id);
                 $done['students']++;
             }
-            foreach ($row['members'] as [$groupidnumber, $studentid]) {
+            $members = array_merge(
+                $row['members'],
+                array_map(static fn($m): array => [$m[0], $newids[$m[1]]], $row['newmembers'])
+            );
+            foreach ($members as [$groupidnumber, $studentid]) {
                 if (groups_add_member($groupids[$groupidnumber], $studentid)) {
                     $done['members']++;
                 }
@@ -162,6 +186,32 @@ class sync {
             debugging('The courses were set up, but a welcome message could not be sent: ' . $e->getMessage(), DEBUG_DEVELOPER);
         }
         return $done;
+    }
+
+    /**
+     * Creates a manual account for a teacher or a student of the student information system.
+     *
+     * The username is the code in small letters and the ID number is the code. The password is long
+     * and random: the person sets their own with "Forgotten password", or an administrator sets one.
+     * The email address is made up on a reserved domain, so no mail goes anywhere.
+     *
+     * @param array $user code, username, lastname and firstname, as in plan::$newusers.
+     * @return int The new user id.
+     */
+    private static function create_user(array $user): int {
+        global $CFG;
+
+        return (int) user_create_user((object) [
+            'auth' => 'manual',
+            'confirmed' => 1,
+            'mnethostid' => $CFG->mnet_localhost_id,
+            'username' => $user['username'],
+            'idnumber' => $user['code'],
+            'lastname' => $user['lastname'] !== '' ? $user['lastname'] : $user['code'],
+            'firstname' => $user['firstname'] !== '' ? $user['firstname'] : $user['code'],
+            'email' => $user['username'] . '@' . plan::EMAIL_DOMAIN,
+            'password' => generate_password(20),
+        ]);
     }
 
     /**

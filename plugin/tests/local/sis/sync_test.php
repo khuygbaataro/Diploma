@@ -100,6 +100,7 @@ final class sync_test extends \advanced_testcase {
 
         $this->assertSame([
             'newcategory' => true,
+            'newusers' => 0,
             'newcourses' => 3,
             'existingcourses' => 0,
             'newgroups' => 4,
@@ -117,21 +118,25 @@ final class sync_test extends \advanced_testcase {
         );
 
         $sub1 = $plan->courses['sis:2026-1:SUB1:sis26t001'];
-        $this->assertSame('Subject one (B.Saraa)', $sub1['fullname']);
-        $this->assertSame('SUB1-sis26t001-2026-1', $sub1['shortname']);
+        $this->assertSame('Subject one', $sub1['fullname']);
+        $this->assertSame('SUB1 - 26/27A (B.Saraa)', $sub1['shortname']);
+        $this->assertSame('SUB1 - 26/27A (M.Oyuna)', $plan->courses['sis:2026-1:SUB1:sis26t002']['shortname']);
         $this->assertSame(plan::TEACHER_ENROL, $sub1['teacheraction']);
         $this->assertSame(['A', 'B'], array_column($sub1['groups'], 'name'));
         $this->assertSame(3, $sub1['students']);
-        // A subject with one teacher keeps its plain name.
         $this->assertSame('Subject two', $plan->courses['sis:2026-1:SUB2:sis26t001']['fullname']);
         $this->assertSame(plan::NOTFOUND, $plan->courses['sis:2026-1:SUB1:sis26t002']['teacherstate']);
 
         $this->assertSame(['sis26t002'], array_keys($plan->missingteachers));
-        $this->assertSame(['Subject one (M.Oyuna)'], $plan->missingteachers['sis26t002']['courses']);
+        $this->assertSame(['Subject one'], $plan->missingteachers['sis26t002']['courses']);
         $this->assertSame(['sis26b099'], array_keys($plan->missingstudents));
         $this->assertSame(['B'], $plan->missingstudents['sis26b099']['groups']);
-        $this->assertSame('Autumn 2026', $plan->category['name']);
+        // 2026-1 is the autumn of 2026-2027: a season category inside a new year category.
+        $this->assertSame('Autumn semester', $plan->category['name']);
         $this->assertSame(0, $plan->category['id']);
+        $this->assertSame(['id' => 0, 'idnumber' => 'sis:year:2026', 'name' => '2026–2027 academic year', 'parent' => 0],
+            $plan->yearcategory);
+        $this->assertSame([], $plan->newusers);
     }
 
     /**
@@ -144,13 +149,18 @@ final class sync_test extends \advanced_testcase {
 
         $done = sync::apply(plan::build(self::data()), (int) get_admin()->id);
 
-        $this->assertSame(['courses' => 3, 'groups' => 4, 'teachers' => 2, 'students' => 6, 'members' => 6], $done);
+        $this->assertSame(['users' => 0, 'courses' => 3, 'groups' => 4, 'teachers' => 2, 'students' => 6, 'members' => 6],
+            $done);
+        $year = $DB->get_record('course_categories', ['idnumber' => 'sis:year:2026'], '*', MUST_EXIST);
+        $this->assertSame('2026–2027 academic year', $year->name);
         $category = $DB->get_record('course_categories', ['idnumber' => 'sis:2026-1'], '*', MUST_EXIST);
-        $this->assertSame('Autumn 2026', $category->name);
+        $this->assertSame('Autumn semester', $category->name);
+        $this->assertSame((int) $year->id, (int) $category->parent);
         $course = $DB->get_record('course', ['idnumber' => 'sis:2026-1:SUB1:sis26t001'], '*', MUST_EXIST);
         $this->assertSame((int) $category->id, (int) $course->category);
         $this->assertSame(0, (int) $course->visible);
-        $this->assertSame('Subject one (B.Saraa)', $course->fullname);
+        $this->assertSame('Subject one', $course->fullname);
+        $this->assertSame('SUB1 - 26/27A (B.Saraa)', $course->shortname);
 
         $context = \core\context\course::instance($course->id);
         $teacher = $this->users['sis26t001'];
@@ -178,7 +188,7 @@ final class sync_test extends \advanced_testcase {
         $this->assertSame(3, $again->counts()['existingcourses']);
         $this->assertSame((int) $category->id, $again->category['id']);
         $this->assertSame(
-            ['courses' => 0, 'groups' => 0, 'teachers' => 0, 'students' => 0, 'members' => 0],
+            ['users' => 0, 'courses' => 0, 'groups' => 0, 'teachers' => 0, 'students' => 0, 'members' => 0],
             sync::apply($again, (int) get_admin()->id)
         );
     }
@@ -203,7 +213,7 @@ final class sync_test extends \advanced_testcase {
         $this->assertSame([(int) $this->users['sis26b004']->id], $row['enrol']);
         $this->assertSame([['sis:2026-1:2026-1-SUB2-D', (int) $this->users['sis26b004']->id]], $row['members']);
         $this->assertSame(
-            ['courses' => 0, 'groups' => 0, 'teachers' => 1, 'students' => 1, 'members' => 1],
+            ['users' => 0, 'courses' => 0, 'groups' => 0, 'teachers' => 1, 'students' => 1, 'members' => 1],
             sync::apply($plan, (int) get_admin()->id)
         );
         $this->assertTrue(user_has_role_assignment($this->users['sis26t001']->id, plan::get_teacher_role()->id, $context->id));
@@ -249,17 +259,103 @@ final class sync_test extends \advanced_testcase {
      */
     public function test_short_name_and_parent_category(): void {
         global $DB;
-        $this->getDataGenerator()->create_course(['shortname' => 'SUB2-sis26t001-2026-1']);
+        $this->getDataGenerator()->create_course(['shortname' => 'SUB2 - 26/27A (B.Saraa)']);
         $parent = $this->getDataGenerator()->create_category(['name' => 'Semesters']);
         set_config('siscategory', $parent->id, 'local_darimaa');
 
         $plan = plan::build(self::data());
         $shortname = $plan->courses['sis:2026-1:SUB2:sis26t001']['shortname'];
-        $this->assertMatchesRegularExpression('/^SUB2-sis26t001-2026-1-[0-9a-f]{6}$/', $shortname);
+        $this->assertMatchesRegularExpression('/^SUB2 - 26\/27A \(B\.Saraa\)-[0-9a-f]{6}$/', $shortname);
 
         sync::apply($plan, (int) get_admin()->id);
-        $this->assertSame((int) $parent->id, (int) $DB->get_field('course_categories', 'parent', ['idnumber' => 'sis:2026-1']));
+        $year = $DB->get_record('course_categories', ['idnumber' => 'sis:year:2026'], '*', MUST_EXIST);
+        $this->assertSame((int) $parent->id, (int) $year->parent);
+        $this->assertSame((int) $year->id, (int) $DB->get_field('course_categories', 'parent', ['idnumber' => 'sis:2026-1']));
         $this->assertTrue($DB->record_exists('course', ['shortname' => $shortname]));
+
+        // The spring semester goes into the same year category.
+        $data = self::data();
+        $data['semester']['code'] = '2026-2';
+        $data['classes'] = [self::school_class('2026-2-SUB2-D', 'SUB2', 'sis26t001', 'D', ['sis26b001'])];
+        $spring = plan::build($data);
+        $this->assertSame('SUB2 - 26/27B (B.Saraa)', $spring->courses['sis:2026-2:SUB2:sis26t001']['shortname']);
+        $this->assertSame('Spring semester', $spring->category['name']);
+        $this->assertSame((int) $year->id, $spring->yearcategory['id']);
+        sync::apply($spring, (int) get_admin()->id);
+        $this->assertSame((int) $year->id, (int) $DB->get_field('course_categories', 'parent', ['idnumber' => 'sis:2026-2']));
+        $this->assertSame(1, $DB->count_records('course_categories', ['idnumber' => 'sis:year:2026']));
+    }
+
+    /**
+     * Another kind of semester code gives one category named after the semester.
+     */
+    public function test_other_semester_codes(): void {
+        $data = self::data();
+        $data['semester']['code'] = 'autumn-2026';
+        $plan = plan::build($data);
+
+        $this->assertNull($plan->yearcategory);
+        $this->assertSame('Autumn 2026', $plan->category['name']);
+        $this->assertSame('SUB1 - autumn-2026 (B.Saraa)', $plan->courses['sis:autumn-2026:SUB1:sis26t001']['shortname']);
+        $this->assertSame(
+            ['users' => 0, 'courses' => 3, 'groups' => 4, 'teachers' => 2, 'students' => 6, 'members' => 6],
+            sync::apply($plan, (int) get_admin()->id)
+        );
+    }
+
+    /**
+     * With the setting on, missing teachers and students get a manual account and are enrolled.
+     */
+    public function test_create_missing_accounts(): void {
+        global $DB;
+        set_config('siscreateusers', 1, 'local_darimaa');
+
+        $plan = plan::build(self::data());
+
+        $this->assertSame(['sis26b099', 'sis26t002'], array_keys($plan->newusers));
+        $this->assertSame('teacher', $plan->newusers['sis26t002']['who']);
+        $this->assertSame([], $plan->missingteachers);
+        $this->assertSame([], $plan->missingstudents);
+        $counts = $plan->counts();
+        $this->assertSame(2, $counts['newusers']);
+        $this->assertSame(7, $counts['students']);
+        $this->assertSame(plan::CREATE, $plan->courses['sis:2026-1:SUB1:sis26t002']['teacherstate']);
+        $this->assertSame(['sis26b099'], $plan->courses['sis:2026-1:SUB1:sis26t001']['newstudents']);
+
+        $done = sync::apply($plan, (int) get_admin()->id);
+        $this->assertSame(['users' => 2, 'courses' => 3, 'groups' => 4, 'teachers' => 3, 'students' => 7, 'members' => 7],
+            $done);
+
+        $teacher = $DB->get_record('user', ['username' => 'sis26t002'], '*', MUST_EXIST);
+        $this->assertSame('manual', $teacher->auth);
+        $this->assertSame('sis26t002', $teacher->idnumber);
+        $this->assertSame('Oyuna', $teacher->firstname);
+        $this->assertSame('sis26t002@example.invalid', $teacher->email);
+        $course = $DB->get_record('course', ['idnumber' => 'sis:2026-1:SUB1:sis26t002'], '*', MUST_EXIST);
+        $context = \core\context\course::instance($course->id);
+        $this->assertTrue(user_has_role_assignment($teacher->id, plan::get_teacher_role()->id, $context->id));
+
+        $student = $DB->get_record('user', ['username' => 'sis26b099'], '*', MUST_EXIST);
+        $course = $DB->get_record('course', ['idnumber' => 'sis:2026-1:SUB1:sis26t001'], '*', MUST_EXIST);
+        $this->assertTrue(is_enrolled(\core\context\course::instance($course->id), $student));
+        $groupb = $DB->get_field('groups', 'id', ['courseid' => $course->id, 'idnumber' => 'sis:2026-1:2026-1-SUB1-B']);
+        $this->assertTrue(groups_is_member($groupb, $student->id));
+
+        $this->assertFalse(plan::build(self::data())->has_changes());
+    }
+
+    /**
+     * A missing person whose code is already someone's username gets no account.
+     */
+    public function test_no_account_when_the_username_is_taken(): void {
+        set_config('siscreateusers', 1, 'local_darimaa');
+        set_config('sisteachercodefield', 'idnumber', 'local_darimaa');
+        $this->getDataGenerator()->create_user(['username' => 'sis26t002']);
+
+        $plan = plan::build(self::data());
+
+        $this->assertSame(['sis26b099'], array_keys($plan->newusers));
+        $this->assertSame(['sis26t001', 'sis26t002'], array_keys($plan->missingteachers));
     }
 
     /**

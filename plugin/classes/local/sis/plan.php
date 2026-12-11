@@ -23,12 +23,17 @@ use local_darimaa\local\student_code;
  * What Moodle must change to match one semester of the student information system.
  *
  * One Moodle course for each subject and teacher of the semester: when a teacher has several classes
- * of a subject, they are groups of the same course. The courses go into a course category for the
- * semester. Courses, groups and the category carry an ID number that starts with "sis:", so they are
+ * of a subject, they are groups of the same course. The course is named after the subject, and its
+ * short name tells the subject code, the semester and the teacher, as in "F.CSA316 - 26/27A (Ж.Алимаа)".
+ * A semester code such as 2026-1 (autumn) or 2026-2 (spring) puts the courses into a category for the
+ * season inside a category for the academic year; any other code gives one category named after the
+ * semester. Courses, groups and categories carry an ID number that starts with "sis:", so they are
  * found again on the next check. Nothing is changed here; {@see sync::apply()} does the changes.
  *
- * Accounts are never created. Teachers and students without an account are listed, and left out.
- * Nobody is unenrolled: a student who left a class stays enrolled until a person changes it.
+ * Teachers and students without an account are listed and left out, unless the site lets the sync
+ * create accounts (setting siscreateusers): then they get a new manual account whose username is
+ * their code in small letters, when that username is free. Nobody is unenrolled: a student who left a
+ * class stays enrolled until a person changes it.
  *
  * @package    local_darimaa
  * @copyright  2026 Khuygbaatar Ochirkhuyag
@@ -50,6 +55,12 @@ class plan {
     /** @var string A teacher whose code belongs to several accounts. */
     public const MULTIPLE = 'multiple';
 
+    /** @var string A teacher without an account, who gets a new one. */
+    public const CREATE = 'create';
+
+    /** @var string The domain of the made-up email addresses of new accounts. It is reserved and never delivers mail. */
+    public const EMAIL_DOMAIN = 'example.invalid';
+
     /** @var string Nothing to do for the teacher. */
     public const TEACHER_NONE = 'none';
 
@@ -62,8 +73,20 @@ class plan {
     /** @var array The semester: code, name, startdate, enddate. */
     public array $semester;
 
-    /** @var array The category of the semester: id (0 when it must be created), idnumber, name and parent. */
+    /**
+     * @var array The category of the semester: id (0 when it must be created), idnumber, name and parent
+     *            (0 with a new year category: the semester goes into it).
+     */
     public array $category;
+
+    /**
+     * @var array|null The category of the academic year, when a new semester category goes into one:
+     *                 id (0 when it must be created), idnumber, name and parent.
+     */
+    public ?array $yearcategory = null;
+
+    /** @var array[] Accounts to create, keyed by code in small letters: code, username, lastname, firstname and who. */
+    public array $newusers = [];
 
     /** @var array[] The courses, keyed by ID number. See build(). */
     public array $courses = [];
@@ -81,10 +104,11 @@ class plan {
      * Compares a semester of the student information system with Moodle.
      *
      * Each course has: idnumber, courseid (0 when new), fullname, shortname, subjectcode, teachercode,
-     * teachername, teacherstate (FOUND, NOTFOUND or MULTIPLE), teacheruserid, teacheraction,
+     * teachername, teacherstate (FOUND, NOTFOUND, MULTIPLE or CREATE), teacheruserid, teacheraction,
      * groups (keyed by ID number: idnumber, name, groupid, 0 when new), students (the number of
-     * students of its classes), enrol (user ids of students to enrol) and members (pairs of group
-     * ID number and user id to add).
+     * students of its classes), enrol (user ids of students to enrol), members (pairs of group
+     * ID number and user id to add), newstudents (keys of new accounts to enrol) and newmembers
+     * (pairs of group ID number and key of a new account).
      *
      * @param array $data The semester and its classes, as {@see client::get_classes()} returns them.
      * @return self
@@ -96,21 +120,31 @@ class plan {
         $plan->semester = $data['semester'];
         $code = $plan->semester['code'];
 
+        $names = self::semester_names($plan->semester);
         $idnumber = self::idnumber($code);
         $category = $DB->get_record('course_categories', ['idnumber' => $idnumber], 'id, name, parent');
         $plan->category = [
             'id' => $category ? (int) $category->id : 0,
             'idnumber' => $idnumber,
-            'name' => $category ? $category->name : $plan->semester['name'],
+            'name' => $category ? $category->name : $names['category'],
             'parent' => $category ? (int) $category->parent : self::get_parent_category(),
         ];
+        if (!$category && $names['year'] !== null) {
+            $yearidnumber = self::idnumber('year', (string) $names['year']);
+            $year = $DB->get_record('course_categories', ['idnumber' => $yearidnumber], 'id, name, parent');
+            $plan->yearcategory = [
+                'id' => $year ? (int) $year->id : 0,
+                'idnumber' => $yearidnumber,
+                'name' => $year ? $year->name : $names['yearname'],
+                'parent' => $year ? (int) $year->parent : self::get_parent_category(),
+            ];
+            $plan->category['parent'] = $year ? (int) $year->id : 0;
+        }
 
-        // The classes of each subject and teacher, and the teachers of each subject.
+        // The classes of each subject and teacher.
         $bycourse = [];
-        $teachersofsubject = [];
         foreach ($data['classes'] as $class) {
             $bycourse[self::idnumber($code, $class['subjectcode'], $class['teachercode'])][] = $class;
-            $teachersofsubject[$class['subjectcode']][\core_text::strtolower($class['teachercode'])] = true;
         }
 
         $teachercodes = [];
@@ -123,6 +157,10 @@ class plan {
         }
         $teachers = account_finder::find(self::get_teacher_field(), $teachercodes);
         $students = account_finder::find(student_code::get_field(), $studentcodes);
+        $creatable = self::creatable(array_merge(
+            array_diff($teachercodes, array_keys($teachers)),
+            array_diff($studentcodes, array_keys($students))
+        ));
 
         $existing = [];
         if ($bycourse) {
@@ -136,7 +174,9 @@ class plan {
         $shortnames = [];
         foreach ($bycourse as $courseidnumber => $classes) {
             if (!isset($existing[$courseidnumber])) {
-                $shortnames[$courseidnumber] = $classes[0]['subjectcode'] . '-' . $classes[0]['teachercode'] . '-' . $code;
+                $first = $classes[0];
+                $teachername = self::short_name($first['teacherlastname'], $first['teacherfirstname'], $first['teachercode']);
+                $shortnames[$courseidnumber] = $first['subjectcode'] . ' - ' . $names['term'] . ' (' . $teachername . ')';
             }
         }
         $taken = [];
@@ -150,9 +190,8 @@ class plan {
             $first = $classes[0];
             $courseid = $existing[$courseidnumber] ?? 0;
             $teachername = self::short_name($first['teacherlastname'], $first['teacherfirstname'], $first['teachercode']);
-            $fullname = count($teachersofsubject[$first['subjectcode']]) > 1
-                ? get_string('sis_coursename', 'local_darimaa', ['subject' => $first['subjectname'], 'teacher' => $teachername])
-                : $first['subjectname'];
+            // The short name tells the teacher, so two teachers of a subject may share the full name.
+            $fullname = $first['subjectname'];
             $shortname = $shortnames[$courseidnumber] ?? '';
             if ($shortname !== '' && isset($taken[\core_text::strtolower($shortname)])) {
                 $shortname .= '-' . substr(sha1($courseidnumber), 0, 6);
@@ -173,9 +212,12 @@ class plan {
                 'students' => 0,
                 'enrol' => [],
                 'members' => [],
+                'newstudents' => [],
+                'newmembers' => [],
             ];
 
-            $found = $teachers[\core_text::strtolower($first['teachercode'])] ?? [];
+            $teacherkey = \core_text::strtolower($first['teachercode']);
+            $found = $teachers[$teacherkey] ?? [];
             if (count($found) === 1) {
                 $userid = (int) array_key_first($found);
                 $row['teacherstate'] = self::FOUND;
@@ -189,6 +231,11 @@ class plan {
                 $row['teacherstate'] = self::MULTIPLE;
                 $plan->multiple[\core_text::strtolower($first['teachercode'])] = ['code' => $first['teachercode'],
                     'who' => 'teacher'];
+            } else if (isset($creatable[$teacherkey])) {
+                $row['teacherstate'] = self::CREATE;
+                $row['teacheraction'] = self::TEACHER_ENROL;
+                $plan->newusers[$teacherkey] = ['code' => $first['teachercode'], 'username' => $creatable[$teacherkey],
+                    'lastname' => $first['teacherlastname'], 'firstname' => $first['teacherfirstname'], 'who' => 'teacher'];
             } else {
                 $plan->missingteachers[$first['teachercode']]['code'] = $first['teachercode'];
                 $plan->missingteachers[$first['teachercode']]['name'] = trim($first['teacherlastname'] . ' ' .
@@ -205,6 +252,16 @@ class plan {
                 foreach ($class['students'] as $student) {
                     $key = \core_text::strtolower($student['code']);
                     $found = $students[$key] ?? [];
+                    if (!$found && isset($creatable[$key])) {
+                        $plan->newusers[$key] ??= ['code' => $student['code'], 'username' => $creatable[$key],
+                            'lastname' => $student['lastname'], 'firstname' => $student['firstname'], 'who' => 'student'];
+                        if (!in_array($key, $row['newstudents'], true)) {
+                            $row['newstudents'][] = $key;
+                            $row['students']++;
+                        }
+                        $row['newmembers'][] = [$groupidnumber, $key];
+                        continue;
+                    }
                     if (!$found) {
                         $plan->missingstudents[$key]['code'] = $student['code'];
                         $plan->missingstudents[$key]['name'] = trim($student['lastname'] . ' ' . $student['firstname']);
@@ -234,6 +291,7 @@ class plan {
         foreach ($plan->missingstudents as $key => $student) {
             $plan->missingstudents[$key]['groups'] = array_values(array_unique($student['groups']));
         }
+        ksort($plan->newusers);
         ksort($plan->missingteachers);
         ksort($plan->missingstudents);
         ksort($plan->multiple);
@@ -243,12 +301,13 @@ class plan {
     /**
      * Counts what the plan changes and what it leaves out.
      *
-     * @return array newcategory (bool), newcourses, existingcourses, newgroups, teachers, students,
+     * @return array newcategory (bool), newusers, newcourses, existingcourses, newgroups, teachers, students,
      *               members, missingteachers, missingstudents and multiple (numbers).
      */
     public function counts(): array {
         $counts = [
             'newcategory' => $this->category['id'] === 0 && $this->courses,
+            'newusers' => $this->courses ? count($this->newusers) : 0,
             'newcourses' => 0,
             'existingcourses' => 0,
             'newgroups' => 0,
@@ -263,8 +322,8 @@ class plan {
             $counts[$course['courseid'] ? 'existingcourses' : 'newcourses']++;
             $counts['newgroups'] += count(array_filter($course['groups'], static fn($g): bool => !$g['groupid']));
             $counts['teachers'] += $course['teacheraction'] === self::TEACHER_NONE ? 0 : 1;
-            $counts['students'] += count($course['enrol']);
-            $counts['members'] += count($course['members']);
+            $counts['students'] += count($course['enrol']) + count($course['newstudents']);
+            $counts['members'] += count($course['members']) + count($course['newmembers']);
         }
         return $counts;
     }
@@ -276,7 +335,7 @@ class plan {
      */
     public function has_changes(): bool {
         $counts = $this->counts();
-        return $counts['newcategory'] || $counts['newcourses'] || $counts['newgroups'] || $counts['teachers']
+        return $counts['newcategory'] || $counts['newusers'] || $counts['newcourses'] || $counts['newgroups'] || $counts['teachers']
             || $counts['students'] || $counts['members'];
     }
 
@@ -286,7 +345,8 @@ class plan {
      * @return string 40 hexadecimal digits.
      */
     public function fingerprint(): string {
-        $changes = [$this->semester['code'], $this->category['id'], $this->category['name']];
+        $changes = [$this->semester['code'], $this->category['id'], $this->category['name'], $this->yearcategory,
+            array_map(static fn($u): string => $u['username'] . ':' . $u['who'], $this->newusers)];
         foreach ($this->courses as $course) {
             $groups = array_map(
                 static fn($g): string => $g['idnumber'] . '=' . $g['groupid'] . ':' . $g['name'],
@@ -297,8 +357,12 @@ class plan {
             sort($groups);
             sort($members);
             sort($enrol);
+            $newmembers = array_map(static fn($m): string => $m[0] . ':' . $m[1], $course['newmembers']);
+            $newstudents = $course['newstudents'];
+            sort($newmembers);
+            sort($newstudents);
             $changes[] = [$course['idnumber'], $course['courseid'], $course['fullname'], $course['shortname'],
-                $course['teacheraction'], $course['teacheruserid'], $groups, $enrol, $members];
+                $course['teacheraction'], $course['teacheruserid'], $groups, $enrol, $members, $newstudents, $newmembers];
         }
         return sha1(json_encode($changes));
     }
@@ -312,6 +376,72 @@ class plan {
     public static function idnumber(string ...$parts): string {
         $idnumber = self::PREFIX . implode(':', $parts);
         return strlen($idnumber) <= self::MAX_IDNUMBER ? $idnumber : self::PREFIX . sha1($idnumber);
+    }
+
+    /**
+     * Names that come from the semester code.
+     *
+     * A code such as 2026-1 is the autumn (A) of the academic year 2026–2027, and 2026-2 its spring (B).
+     *
+     * @param array $semester The semester: code and name.
+     * @return array term (26/27A, or the code), category (the season, or the semester name), year
+     *               (2026, or null for other codes) and yearname.
+     */
+    public static function semester_names(array $semester): array {
+        if (!preg_match('/^(\d{4})-([12])$/', $semester['code'], $matches)) {
+            return ['term' => $semester['code'], 'category' => $semester['name'], 'year' => null, 'yearname' => ''];
+        }
+        $year = (int) $matches[1];
+        $autumn = $matches[2] === '1';
+        return [
+            'term' => sprintf('%02d/%02d%s', $year % 100, ($year + 1) % 100, $autumn ? 'A' : 'B'),
+            'category' => get_string($autumn ? 'sis_autumn' : 'sis_spring', 'local_darimaa'),
+            'year' => $year,
+            'yearname' => get_string('sis_year', 'local_darimaa', ['from' => $year, 'to' => $year + 1]),
+        ];
+    }
+
+    /**
+     * Whether the sync may create the accounts that are missing.
+     *
+     * @return bool
+     */
+    public static function can_create_users(): bool {
+        return (bool) get_config('local_darimaa', 'siscreateusers');
+    }
+
+    /**
+     * The codes that can get a new account: the setting allows it, the code is a valid username, and
+     * no account has that username.
+     *
+     * @param string[] $codes Codes in small letters.
+     * @return string[] The usernames, keyed by code.
+     */
+    private static function creatable(array $codes): array {
+        global $CFG, $DB;
+
+        if (!$codes || !self::can_create_users()) {
+            return [];
+        }
+        $usernames = [];
+        foreach (array_unique($codes) as $code) {
+            if (clean_param($code, PARAM_USERNAME) === $code) {
+                $usernames[$code] = $code;
+            }
+        }
+        if ($usernames) {
+            [$insql, $params] = $DB->get_in_or_equal(array_values($usernames), SQL_PARAMS_NAMED, 'name');
+            $taken = $DB->get_fieldset_select(
+                'user',
+                'username',
+                "username $insql AND mnethostid = :host",
+                $params + ['host' => $CFG->mnet_localhost_id]
+            );
+            foreach ($taken as $username) {
+                unset($usernames[$username]);
+            }
+        }
+        return $usernames;
     }
 
     /**

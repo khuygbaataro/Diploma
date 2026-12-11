@@ -79,6 +79,12 @@ if ($hassiteconfig) {
             0,
             [0 => get_string('sis_category_top', 'local_darimaa')] + core_course_category::make_categories_list()
         ));
+        $sis->add(new admin_setting_configcheckbox(
+            'local_darimaa/siscreateusers',
+            new lang_string('sis_createusers', 'local_darimaa'),
+            new lang_string('sis_createusers_desc', 'local_darimaa'),
+            0
+        ));
     }
 
     $ADMIN->add('local_darimaa_admissions', new admin_externalpage(
