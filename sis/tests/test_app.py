@@ -63,24 +63,75 @@ def test_api_unknown_semester(client):
 def test_pages(client):
     home = client.get("/")
     assert home.status_code == 200
-    assert "Оюутны веб (демо)" in home.text
+    assert "Оюутны веб" in home.text and "демо" in home.text
     assert "зохиомол" in home.text
+    assert "Сургалтын төлөвлөгөө" in home.text
     semester = client.get("/semesters/2026-1").text
     assert "Программчлалын үндэс" in semester
     assert "Б.Сарангэрэл" in semester
-    schedule = client.get("/semesters/2026-1/schedule?group=SW-1A").text
+    schedule = client.get("/semesters/2026-1/schedule?group=ПХ27-1").text
     assert "Даваа" in schedule and "Программчлалын үндэс" in schedule
-    assert "Япон хэл I" not in schedule
-    cls = client.get("/classes/2026-1-SW101-1A").text
-    assert "demo26b001" in cls
-    assert "Оюутнууд (10)" in cls
+    assert "Мэдээллийн технологийн удиртгал" not in schedule
+    cls = client.get("/classes/2026-1-S.CFM100-PH27-1").text
+    assert "B270910001" in cls
+    assert "Оюутнууд (15)" in cls
+
+
+def test_plan_page(client):
+    page = client.get("/plan").text
+    assert "Программ хангамжийн инженерчлэл" in page
+    assert "1A улирал" in page and "4B улирал" in page
+    assert "S.CFM100" in page and "Нийт кредит" in page
+    other = client.get("/plan?major=06").text
+    assert "Кибер аюулгүй байдлын удиртгал" in other
+    assert "Бакалаврын дипломын төсөл" not in other
+    # An unknown major shows the first one.
+    assert "Программ хангамжийн инженерчлэл" in client.get("/plan?major=99").text
+
+
+def test_student_and_teacher_pages(client):
+    student = client.get("/students/B270910001").text
+    assert "ПРОГРАММ ХАНГАМЖИЙН ИНЖЕНЕРЧЛЭЛ" in student
+    assert "5 хичээл, 14 кредит" in student
+    assert "Программчлалын үндэс" in student
+    spring = client.get("/students/B270910001?semester=2026-2").text
+    assert "Объект хандлагат программчлал" in spring
+    teacher = client.get("/teachers/F.CS01").text
+    assert "Ангиуд (2)" in teacher and "Өгөгдлийн бүтэц ба алгоритм" in teacher
+    assert "F.CS01" in client.get("/teachers").text
+    assert client.get("/students/B000000000").status_code == 404
+    assert client.get("/teachers/nobody").status_code == 404
+
+
+def test_student_search(client):
+    assert "B270610001" in client.get("/students?q=b2706").text
+    assert "/students/B270910001" not in client.get("/students?q=b2706").text
+    everyone = client.get("/students").text
+    assert "эхний 50" in everyone
+    assert "Олдсонгүй" in client.get("/students?q=zzzz").text
+    assert "&lt;b&gt;" in client.get("/students?q=<b>").text
 
 
 def test_pages_need_no_token_and_escape_text(client):
-    assert client.get("/classes/2026-1-SW101-1A").status_code == 200
+    assert client.get("/classes/2026-1-S.CFM100-PH27-1").status_code == 200
     missing = client.get("/classes/%3Cscript%3E")
     assert missing.status_code == 404
     assert "<script>" not in missing.text
+
+
+def test_ui_helpers():
+    from datetime import date
+
+    from darimaa_sis.data import Semester
+    from darimaa_sis.ui import mongolian_date, roman, week_of
+
+    assert mongolian_date(date(2026, 12, 11)) == "2026 оны арван хоёрдугаар сарын 11, Баасан гараг"
+    assert [roman(n) for n in (1, 4, 9, 15, 16)] == ["I", "IV", "IX", "XV", "XVI"]
+    semester = Semester("2026-1", "Намар", "2026-09-01", "2026-12-25", True)
+    assert week_of(semester, date(2026, 9, 1)) == 1
+    assert week_of(semester, date(2026, 12, 11)) == 15
+    assert week_of(semester, date(2027, 1, 5)) is None
+    assert week_of(None, date(2026, 9, 1)) is None
 
 
 def test_pages_behind_a_proxy_path():

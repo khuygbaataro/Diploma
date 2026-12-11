@@ -8,6 +8,8 @@ from pathlib import Path
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 DEFAULT_DATA = PACKAGE_DIR / "demo_data.json"
+# The file the admin pages save to, in the working directory, unless SIS_DATA_FILE names another.
+SAVED_DATA = "data.json"
 
 
 def load_env_file(path: str | os.PathLike[str]) -> dict[str, str]:
@@ -31,24 +33,43 @@ class Settings:
 
     # Moodle sends this token to read the classes. Without it the API answers nobody.
     api_token: str = ""
-    # The JSON file with the semesters, subjects, teachers, students and classes.
+    # The JSON file the data is read from.
     data_file: Path = DEFAULT_DATA
+    # The JSON file the admin pages save to. None: changes are kept in memory only (tests).
+    save_file: Path | None = None
     # The path the pages are served under behind a proxy, such as /darimaa-sis. Empty at the root.
     base_path: str = ""
+    # The account of the admin pages. Without a password the admin pages are closed.
+    admin_username: str = "admin"
+    admin_password: str = ""
+    # Signs the login cookie. Without it a key is made from the password and the token.
+    secret_key: str = ""
+    # Send the login cookie only over HTTPS. Turn on where the site is served over HTTPS.
+    cookie_secure: bool = False
 
     @classmethod
     def load(cls, env_file: str | os.PathLike[str] | None = None) -> "Settings":
-        """Reads the settings: environment variables win over the .env file."""
+        """Reads the settings: environment variables win over the .env file.
+
+        The data is read from SIS_DATA_FILE, or data.json in the working directory, when that file
+        exists; otherwise from the demo data. The admin pages save to that same file.
+        """
         file_values = load_env_file(env_file if env_file is not None else Path.cwd() / ".env")
 
         def value(name: str) -> str:
             return os.environ.get(name, file_values.get(name, "")).strip()
 
         data = value("SIS_DATA_FILE")
+        save = Path(data) if data else Path.cwd() / SAVED_DATA
         return cls(
             api_token=value("SIS_API_TOKEN"),
-            data_file=Path(data) if data else DEFAULT_DATA,
+            data_file=save if save.is_file() else DEFAULT_DATA,
+            save_file=save,
             base_path=clean_base_path(value("SIS_BASE_PATH")),
+            admin_username=value("SIS_ADMIN_USERNAME") or "admin",
+            admin_password=value("SIS_ADMIN_PASSWORD"),
+            secret_key=value("SIS_SECRET_KEY"),
+            cookie_secure=value("SIS_COOKIE_SECURE").lower() in ("1", "true", "yes", "on"),
         )
 
 

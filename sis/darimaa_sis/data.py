@@ -42,11 +42,36 @@ class Person:
     code: str
     lastname: str
     firstname: str
+    # The code of the major, for students. Empty for teachers.
+    major: str = ""
 
     @property
     def short_name(self) -> str:
         """The usual Mongolian short form: the first letter of the last name, then the first name."""
         return f"{self.lastname[:1]}.{self.firstname}" if self.lastname else self.firstname
+
+
+@dataclass(frozen=True)
+class Term:
+    """One semester of a curriculum, such as 1A, with its subjects."""
+
+    label: str
+    subjects: tuple[Subject, ...]
+
+    @property
+    def credits(self) -> int:
+        return sum(s.credits for s in self.subjects)
+
+
+@dataclass(frozen=True)
+class Major:
+    """A major (programme) with its curriculum."""
+
+    code: str
+    name: str
+    department: str
+    school: str
+    plan: tuple[Term, ...]
 
 
 @dataclass(frozen=True)
@@ -80,13 +105,31 @@ class Catalogue:
     def __init__(self, raw: dict) -> None:
         if not isinstance(raw, dict):
             raise DataError("The data must be a JSON object.")
+        # The data as read, for the admin pages. Do not change it: Store changes a copy.
+        self.raw = raw
         self.semesters = [self._semester(item) for item in self._list(raw, "semesters")]
-        subjects = {s.code: s for s in (self._subject(item) for item in self._list(raw, "subjects"))}
-        teachers = {p.code: p for p in (self._person(item, "teacher") for item in self._list(raw, "teachers"))}
-        students = {p.code: p for p in (self._person(item, "student") for item in self._list(raw, "students"))}
+        self.subjects = [self._subject(item) for item in self._list(raw, "subjects")]
+        self.teachers = [self._person(item, "teacher") for item in self._list(raw, "teachers")]
+        self.students = [self._person(item, "student") for item in self._list(raw, "students")]
+        subjects = {s.code: s for s in self.subjects}
+        teachers = {p.code: p for p in self.teachers}
+        students = {p.code: p for p in self.students}
+        for what, items, unique in (("subjects", self.subjects, subjects), ("teachers", self.teachers, teachers),
+                                    ("students", self.students, students)):
+            if len(items) != len(unique):
+                raise DataError(f"Two {what} have the same code.")
         semester_codes = {s.code for s in self.semesters}
         if len(semester_codes) != len(self.semesters):
             raise DataError("Two semesters have the same code.")
+
+        # Majors are optional, for data written before they existed.
+        self.majors = [self._major(item, subjects) for item in raw.get("majors", [])]
+        major_codes = {m.code for m in self.majors}
+        if len(major_codes) != len(self.majors):
+            raise DataError("Two majors have the same code.")
+        for student in self.students:
+            if student.major and student.major not in major_codes:
+                raise DataError(f"The student {student.code} names an unknown major.")
 
         self.classes: list[SchoolClass] = []
         seen: set[str] = set()
@@ -107,6 +150,24 @@ class Catalogue:
         except json.JSONDecodeError as exc:
             raise DataError(f"The data file {file} is not valid JSON: {exc}") from exc
         return cls(raw)
+
+    def major(self, code: str) -> Major | None:
+        return next((m for m in self.majors if m.code == code), None)
+
+    def student(self, code: str) -> Person | None:
+        return next((p for p in self.students if p.code == code), None)
+
+    def teacher(self, code: str) -> Person | None:
+        return next((p for p in self.teachers if p.code == code), None)
+
+    def current_semester(self) -> Semester | None:
+        return next((s for s in self.semesters if s.current), self.semesters[0] if self.semesters else None)
+
+    def classes_of_student(self, code: str, semester: str) -> list[SchoolClass]:
+        return [c for c in self.classes_of(semester) if any(s.code == code for s in c.students)]
+
+    def classes_of_teacher(self, code: str, semester: str) -> list[SchoolClass]:
+        return [c for c in self.classes_of(semester) if c.teacher.code == code]
 
     def semester(self, code: str) -> Semester | None:
         return next((s for s in self.semesters if s.code == code), None)
@@ -165,11 +226,35 @@ class Catalogue:
 
     @classmethod
     def _person(cls, item: dict, what: str) -> Person:
+        major = item.get("major", "") if isinstance(item, dict) else ""
         return Person(
             cls._code(item, "code", what),
             cls._text(item, "lastname", what),
             cls._text(item, "firstname", what),
+            major.strip() if isinstance(major, str) else "",
         )
+
+    @classmethod
+    def _major(cls, item: dict, subjects: dict) -> Major:
+        code = cls._code(item, "code", "major")
+        plan = item.get("plan", [])
+        if not isinstance(plan, list):
+            raise DataError(f"The plan of the major {code} must be a list.")
+        terms = []
+        for term in plan:
+            label = cls._text(term, "label", "term")
+            codes = term.get("subjects", [])
+            if len(label) > 10 or not isinstance(codes, list) or any(c not in subjects for c in codes):
+                raise DataError(f"The term {label} of the major {code} names an unknown subject.")
+            terms.append(Term(label, tuple(subjects[c] for c in codes)))
+        if len({t.label for t in terms}) != len(terms):
+            raise DataError(f"The plan of the major {code} has a term twice.")
+
+        def optional(key: str) -> str:
+            value = item.get(key, "")
+            return value.strip() if isinstance(value, str) else ""
+
+        return Major(code, cls._text(item, "name", "major"), optional("department"), optional("school"), tuple(terms))
 
     @classmethod
     def _lesson(cls, item: dict, class_id: str) -> Lesson:
