@@ -157,10 +157,11 @@ class plan {
         }
         $teachers = account_finder::find(self::get_teacher_field(), $teachercodes);
         $students = account_finder::find(student_code::get_field(), $studentcodes);
-        $creatable = self::creatable(array_merge(
+        $missing = array_merge(
             array_diff($teachercodes, array_keys($teachers)),
             array_diff($studentcodes, array_keys($students))
-        ));
+        );
+        $creatable = self::creatable($missing);
 
         $existing = [];
         if ($bycourse) {

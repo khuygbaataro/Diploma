@@ -134,8 +134,8 @@ final class sync_test extends \advanced_testcase {
         // 2026-1 is the autumn of 2026-2027: a season category inside a new year category.
         $this->assertSame('Autumn semester', $plan->category['name']);
         $this->assertSame(0, $plan->category['id']);
-        $this->assertSame(['id' => 0, 'idnumber' => 'sis:year:2026', 'name' => '2026–2027 academic year', 'parent' => 0],
-            $plan->yearcategory);
+        $expected = ['id' => 0, 'idnumber' => 'sis:year:2026', 'name' => '2026–2027 academic year', 'parent' => 0];
+        $this->assertSame($expected, $plan->yearcategory);
         $this->assertSame([], $plan->newusers);
     }
 
@@ -149,8 +149,8 @@ final class sync_test extends \advanced_testcase {
 
         $done = sync::apply(plan::build(self::data()), (int) get_admin()->id);
 
-        $this->assertSame(['users' => 0, 'courses' => 3, 'groups' => 4, 'teachers' => 2, 'students' => 6, 'members' => 6],
-            $done);
+        $expected = ['users' => 0, 'courses' => 3, 'groups' => 4, 'teachers' => 2, 'students' => 6, 'members' => 6];
+        $this->assertSame($expected, $done);
         $year = $DB->get_record('course_categories', ['idnumber' => 'sis:year:2026'], '*', MUST_EXIST);
         $this->assertSame('2026–2027 academic year', $year->name);
         $category = $DB->get_record('course_categories', ['idnumber' => 'sis:2026-1'], '*', MUST_EXIST);
@@ -323,8 +323,8 @@ final class sync_test extends \advanced_testcase {
         $this->assertSame(['sis26b099'], $plan->courses['sis:2026-1:SUB1:sis26t001']['newstudents']);
 
         $done = sync::apply($plan, (int) get_admin()->id);
-        $this->assertSame(['users' => 2, 'courses' => 3, 'groups' => 4, 'teachers' => 3, 'students' => 7, 'members' => 7],
-            $done);
+        $expected = ['users' => 2, 'courses' => 3, 'groups' => 4, 'teachers' => 3, 'students' => 7, 'members' => 7];
+        $this->assertSame($expected, $done);
 
         $teacher = $DB->get_record('user', ['username' => 'sis26t002'], '*', MUST_EXIST);
         $this->assertSame('manual', $teacher->auth);
