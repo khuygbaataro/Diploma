@@ -109,6 +109,18 @@ $functions = [
         'type' => 'write',
         'capabilities' => 'local/darimaa:botaccess',
     ],
+    'local_darimaa_get_caption_jobs' => [
+        'classname' => \local_darimaa\external\get_caption_jobs::class,
+        'description' => 'Hands the assistant server the lecture videos teachers asked captions for, with a link to download each.',
+        'type' => 'write',
+        'capabilities' => 'local/darimaa:botaccess',
+    ],
+    'local_darimaa_save_caption' => [
+        'classname' => \local_darimaa\external\save_caption::class,
+        'description' => 'Saves the captions the assistant server made from a lecture video as a draft for the teacher.',
+        'type' => 'write',
+        'capabilities' => 'local/darimaa:botaccess',
+    ],
 ];
 
 $services = [
@@ -129,12 +141,16 @@ $services = [
             'local_darimaa_send_message',
             'local_darimaa_preview_enrolment',
             'local_darimaa_enrol_students',
+            'local_darimaa_get_caption_jobs',
+            'local_darimaa_save_caption',
         ],
         'requiredcapability' => 'local/darimaa:botaccess',
         'restrictedusers' => 0,
         'enabled' => 1,
         'shortname' => 'local_darimaa_bot',
-        'downloadfiles' => 0,
+        // The assistant server downloads the lecture videos it makes captions of. The plugin only
+        // lets it download the videos of caption jobs, see local_darimaa_pluginfile().
+        'downloadfiles' => 1,
         'uploadfiles' => 0,
     ],
 ];

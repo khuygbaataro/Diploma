@@ -236,6 +236,36 @@ Plugin-ий 0.10.0 хэрэгтэй. Багш «Оюутан нэмэх» дар
 
 Оюутны код Moodle-ийн аль талбарт байгааг plugin-ий тохиргооноос сонгоно (Site administration → Plugins → Local plugins → Teacher & Student Assistant → Student code field).
 
+## Лекцийн видеоны хадмал (0.9.0)
+
+Сонсголын бэрхшээлтэй оюутанд зориулсан. Багш Moodle-ийн хичээл дээрээ «Лекцийн видеоны хадмал» хуудаснаас видеогоо сонгож «Хадмал гаргах» дарна. Сервер дээрх хадмалын ажил хоёр минут тутамд `local_darimaa_get_caption_jobs`-аар шинэ хүсэлт шалгаж, үр дүнг `local_darimaa_save_caption`-аар буцаана. Хүсэлт байвал видеог татаж, дууг нь ffmpeg-ээр 10 минутын хэсгүүд болгон хувааж, OpenAI-ийн яриаг текст болгодог API руу илгээнэ. Гарсан хадмалыг Moodle руу ноорог болгон буцаана. Багш шалгаж, засаад нийтэлсний дараа л тэмдэглэгдсэн оюутнуудад харагдана. Оюутны тухай мэдээлэл AI руу явахгүй, зөвхөн видеоны дуу явна.
+
+Нэг удаа тохируулах:
+
+```bash
+sudo apt install -y ffmpeg
+```
+
+`.env` дотор `OPENAI_API_KEY` байх ёстой (дээрх «Хиймэл оюун туслах» хэсгийг харна уу). Нэмэлт тохиргоо:
+
+| Нэр | Анхны утга | Тайлбар |
+| --- | --- | --- |
+| `OPENAI_TRANSCRIBE_MODEL` | `whisper-1` | Яриаг текст болгох загвар. Хадмалд цаг хэрэгтэй тул хэсэг бүрийн цагийг гаргадаг загвар байх ёстой. |
+| `CAPTION_MAX_MB` | `2000` | Татах хамгийн том видео, MB. |
+| `CAPTION_MAX_HOURS` | `4` | Текст болгох хамгийн урт видео, цаг. |
+
+`tools/server_update.sh` timer-ийг өөрөө суулгаж асаана. Гараар суулгах бол:
+
+```bash
+sudo cp /opt/darimaa-bot/deploy/darimaa-captions.service /opt/darimaa-bot/deploy/darimaa-captions.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now darimaa-captions.timer
+```
+
+Шалгах: `systemctl list-timers darimaa-captions.timer`, сүүлийн ажлын бүртгэл: `journalctl -u darimaa-captions -n 50`.
+
+Үнэ: `whisper-1` нэг минут тутамд ойролцоогоор 0.006 ам.доллар, нэг цагийн лекц 0.36 орчим (OpenAI-ийн үнийн хуудсаар шалгана уу). Монгол ярианы чанар төгс биш тул багш заавал шалгаж засна.
+
 ## Сервер дээр шинэчлэх (git)
 
 Шинэ хувилбар бүрт zip хуулах шаардлагагүй. Нэг удаа тохируулаад дараа нь нэг тушаалаар шинэчилнэ.
@@ -256,6 +286,10 @@ sudo bash /opt/darimaa-src/tools/server_update.sh
 Скрипт GitHub-аас шинэ кодыг татаж, ботыг `/opt/darimaa-bot` руу хуулна (`.env`, `venv` хэвээр үлдэнэ), Python сангуудыг суулгаж, ботыг дахин ажиллуулна. Дараа нь plugin-ийг Moodle руу хуулж, Moodle-ийн upgrade-ийг ажиллуулна. Moodle `/var/www/moodle`-оос өөр газар байвал: `sudo MOODLE_DIR=/зам bash /opt/darimaa-src/tools/server_update.sh`.
 
 ## Өөрчлөлт
+
+### 0.9.0 (2026-12-16)
+
+- Лекцийн видеоны хадмал: `python -m darimaa_bot.captions` нь Moodle-оос хадмалын хүсэлт авч, видеоны яриаг OpenAI-аар текст болгоод багшид ноорог болгон буцаана. `deploy/darimaa-captions.timer` хоёр минут тутамд ажиллуулна. ffmpeg болон plugin 0.14.0 хэрэгтэй.
 
 ### 0.8.1 (2026-12-07)
 

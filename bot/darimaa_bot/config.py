@@ -45,6 +45,11 @@ class Settings:
     channel: str = "messenger"
     weak_topic_below: float = 60.0  # percent: a quiz topic below this counts as weak
     exam_points: float = 30.0  # points of the final exam, for the exam estimate
+    transcribe_model: str = "whisper-1"  # OpenAI speech-to-text model for captions; it must give times
+    caption_max_mb: float = 2000.0  # the largest video the captions worker downloads
+    caption_max_hours: float = 4.0  # the longest video the captions worker turns into text
+    ffmpeg: str = "ffmpeg"
+    ffprobe: str = "ffprobe"
 
     @property
     def messenger_enabled(self) -> bool:
@@ -120,4 +125,9 @@ class Settings:
             default_timezone=merged.get("BOT_TIMEZONE", cls.default_timezone) or cls.default_timezone,
             weak_topic_below=number("WEAK_TOPIC_BELOW", cls.weak_topic_below, 100),
             exam_points=number("EXAM_POINTS", cls.exam_points, 1000),
+            transcribe_model=merged.get("OPENAI_TRANSCRIBE_MODEL", "").strip() or cls.transcribe_model,
+            caption_max_mb=number("CAPTION_MAX_MB", cls.caption_max_mb, 20000),
+            caption_max_hours=number("CAPTION_MAX_HOURS", cls.caption_max_hours, 12),
+            ffmpeg=merged.get("FFMPEG", "").strip() or cls.ffmpeg,
+            ffprobe=merged.get("FFPROBE", "").strip() or cls.ffprobe,
         )

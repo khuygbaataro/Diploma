@@ -72,6 +72,10 @@ class ScriptRunTest(unittest.TestCase):
         write(self.moodle / "admin" / "cli" / "upgrade.php", "<?php\n")
         (self.moodle / "public" / "local").mkdir(parents=True)
 
+        # Where systemd unit files go.
+        self.systemd = self.work / "systemd"
+        self.systemd.mkdir()
+
         # Commands that must not touch the real system.
         self.bin = self.work / "bin"
         for name in ("git", "systemctl", "chown", "php"):
@@ -81,7 +85,7 @@ class ScriptRunTest(unittest.TestCase):
     def run_script(self) -> subprocess.CompletedProcess:
         env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}", DARIMAA_TEST="1",
                    DARIMAA_SRC=str(self.src), DARIMAA_BOT_DIR=str(self.bot), MOODLE_DIR=str(self.moodle),
-                   DARIMAA_SIS_DIR=str(self.work / "sis"))
+                   DARIMAA_SIS_DIR=str(self.work / "sis"), DARIMAA_SYSTEMD_DIR=str(self.systemd))
         return subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True)
 
     def test_copies_bot_and_plugin_and_keeps_settings(self) -> None:
@@ -101,6 +105,22 @@ class ScriptRunTest(unittest.TestCase):
         self.assertIn("systemctl restart darimaa-bot", calls)
         self.assertIn(f"php {self.moodle}/admin/cli/upgrade.php --non-interactive", calls)
         self.assertIn(f"php {self.moodle}/admin/cli/purge_caches.php", calls)
+
+    def test_installs_the_captions_timer_that_comes_with_the_bot(self) -> None:
+        # Without the unit files nothing is installed.
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("darimaa-captions", self.calls.read_text())
+
+        write(self.src / "bot" / "deploy" / "darimaa-captions.service", "[Service]\n")
+        write(self.src / "bot" / "deploy" / "darimaa-captions.timer", "[Timer]\n")
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.systemd / "darimaa-captions.timer").read_text(), "[Timer]\n")
+        self.assertTrue((self.systemd / "darimaa-captions.service").exists())
+        calls = self.calls.read_text()
+        self.assertIn("systemctl daemon-reload", calls)
+        self.assertIn("systemctl enable --now darimaa-captions.timer", calls)
 
     def test_skips_the_student_information_system_when_not_installed(self) -> None:
         result = self.run_script()

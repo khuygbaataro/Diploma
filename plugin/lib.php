@@ -31,6 +31,17 @@
  * @param context $context The course context.
  */
 function local_darimaa_extend_navigation_course($navigation, $course, $context): void {
+    if (has_capability('local/darimaa:managecaptions', $context)) {
+        $navigation->add(
+            get_string('captions', 'local_darimaa'),
+            new \core\url('/local/darimaa/captions.php', ['id' => $course->id]),
+            navigation_node::TYPE_SETTING,
+            null,
+            'local_darimaa_captions',
+            new \core\output\pix_icon('i/media', '')
+        );
+    }
+
     // The full check, with the student role, is made on the page.
     if (has_capability('enrol/manual:enrol', $context) && has_capability('moodle/role:assign', $context)) {
         $navigation->add(
@@ -126,7 +137,8 @@ function local_darimaa_extend_navigation_user_settings(
 }
 
 /**
- * Sends the exam certificate of an applicant to admissions staff, always as a download.
+ * Sends a file of the plugin, always as a download: the exam certificate of an applicant to admissions
+ * staff, or a lecture video to the assistant server while it makes captions of it.
  *
  * @param stdClass $course The course (the site).
  * @param stdClass|null $cm Not used.
@@ -138,7 +150,21 @@ function local_darimaa_extend_navigation_user_settings(
  * @return bool False when the file is not one of the plugin's.
  */
 function local_darimaa_pluginfile($course, $cm, $context, $filearea, $args, $forcedownload, array $options = []): bool {
-    if ($context->contextlevel !== CONTEXT_SYSTEM || $filearea !== \local_darimaa\local\applicants::FILEAREA) {
+    if ($context->contextlevel !== CONTEXT_SYSTEM) {
+        return false;
+    }
+    if ($filearea === \local_darimaa\local\caption_jobs::FILEAREA) {
+        // Only the assistant server, only the video of a job it is working on.
+        require_capability('local/darimaa:botaccess', $context);
+        $file = \local_darimaa\local\caption_jobs::get_working_file((int) array_shift($args));
+        if (!$file) {
+            return false;
+        }
+        \core\session\manager::write_close();
+        send_stored_file($file, 0, 0, true, $options);
+        return true;
+    }
+    if ($filearea !== \local_darimaa\local\applicants::FILEAREA) {
         return false;
     }
     \local_darimaa\local\admissions::require_manage();

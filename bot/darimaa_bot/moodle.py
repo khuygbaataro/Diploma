@@ -147,3 +147,14 @@ class MoodleClient:
             codes=codes,
             expected=expected,
         )
+
+    # Captions of lecture videos. These calls are made by the captions worker, not for a chat account.
+
+    async def get_caption_jobs(self, limit: int = 1) -> list[dict[str, Any]]:
+        """Takes the next videos teachers asked captions for, each with a download address."""
+        result = await self.call("local_darimaa_get_caption_jobs", limit=limit)
+        return list(result.get("jobs", [])) if isinstance(result, dict) else []
+
+    async def save_caption(self, jobid: int, cues: str = "", error: str = "") -> dict[str, Any]:
+        """Sends the captions of a job (JSON: start, end, text) as a draft for the teacher, or why they failed."""
+        return await self.call("local_darimaa_save_caption", id=jobid, cues=cues, error=error)

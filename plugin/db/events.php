@@ -30,4 +30,13 @@ $observers = [
         'eventname' => '\core\event\user_deleted',
         'callback' => '\local_darimaa\observer::user_deleted',
     ],
+    // Captions of a deleted activity or course are of no use.
+    [
+        'eventname' => '\core\event\course_module_deleted',
+        'callback' => '\local_darimaa\observer::course_module_deleted',
+    ],
+    [
+        'eventname' => '\core\event\course_deleted',
+        'callback' => '\local_darimaa\observer::course_deleted',
+    ],
 ];

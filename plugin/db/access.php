@@ -47,6 +47,18 @@ $capabilities = [
         ],
     ],
 
+    // Captions of lecture videos: asking the assistant server to make them, checking and publishing
+    // them, and marking the students of the course who need them. Who needs captions is personal data.
+    'local/darimaa:managecaptions' => [
+        'riskbitmask' => RISK_PERSONAL,
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_COURSE,
+        'archetypes' => [
+            'editingteacher' => CAP_ALLOW,
+            'manager' => CAP_ALLOW,
+        ],
+    ],
+
     // Admissions staff: the applicant list, the applicant pages, notes, statuses and the download
     // of the list. Applicants' names, phone numbers and exam scores are personal data.
     'local/darimaa:manageadmissions' => [

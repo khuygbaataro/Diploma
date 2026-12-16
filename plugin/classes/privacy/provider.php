@@ -23,6 +23,7 @@ use core_privacy\local\request\contextlist;
 use core_privacy\local\request\transform;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
+use local_darimaa\local\caption_jobs;
 
 /**
  * Privacy provider for the Teacher & Student Assistant.
@@ -34,6 +35,9 @@ use core_privacy\local\request\writer;
  *
  * Admission applicants are not Moodle users, so their data has no user to export it for. Admissions
  * staff are users: the notes they write and the applicants they add are theirs, in the system context.
+ *
+ * Captions of lecture videos belong to the course; the teachers who asked for and published them are
+ * kept with them. A student's captions mark is in the student's context, with the teacher who set it.
  *
  * @package    local_darimaa
  * @copyright  2026 Khuygbaatar Ochirkhuyag
@@ -151,6 +155,33 @@ class provider implements
             'note' => 'privacy:metadata:appnote:note',
             'timecreated' => 'privacy:metadata:appnote:timecreated',
         ], 'privacy:metadata:appnote');
+        // Captions of lecture videos, and the students marked as needing them.
+        $collection->add_database_table('local_darimaa_caption', [
+            'courseid' => 'privacy:metadata:caption:courseid',
+            'filename' => 'privacy:metadata:caption:filename',
+            'language' => 'privacy:metadata:caption:language',
+            'userid' => 'privacy:metadata:caption:userid',
+            'status' => 'privacy:metadata:caption:status',
+            'cues' => 'privacy:metadata:caption:cues',
+            'error' => 'privacy:metadata:caption:error',
+            'approvedby' => 'privacy:metadata:caption:approvedby',
+            'timeapproved' => 'privacy:metadata:caption:timeapproved',
+            'timecreated' => 'privacy:metadata:caption:timecreated',
+            'timemodified' => 'privacy:metadata:caption:timemodified',
+        ], 'privacy:metadata:caption');
+        $collection->add_database_table('local_darimaa_access', [
+            'userid' => 'privacy:metadata:access:userid',
+            'captions' => 'privacy:metadata:access:captions',
+            'setby' => 'privacy:metadata:access:setby',
+            'timecreated' => 'privacy:metadata:access:timecreated',
+            'timemodified' => 'privacy:metadata:access:timemodified',
+        ], 'privacy:metadata:access');
+        // The assistant server downloads the video and sends its sound to an AI service that turns speech into text.
+        $collection->add_external_location_link('transcription', [
+            'audio' => 'privacy:metadata:transcription:audio',
+            'language' => 'privacy:metadata:transcription:language',
+        ], 'privacy:metadata:transcription');
+
         $collection->add_subsystem_link('core_files', [], 'privacy:metadata:corefiles');
 
         $collection->add_subsystem_link('core_message', [], 'privacy:metadata:coremessage');
@@ -182,6 +213,22 @@ class provider implements
               WHERE b.userid = :userid",
             ['contextlevel' => CONTEXT_COURSE, 'userid' => $userid]
         );
+        // Captions a teacher asked for or published, in the course.
+        $contextlist->add_from_sql(
+            "SELECT ctx.id
+               FROM {local_darimaa_caption} c
+               JOIN {context} ctx ON ctx.instanceid = c.courseid AND ctx.contextlevel = :contextlevel
+              WHERE c.userid = :userid OR c.approvedby = :approvedby",
+            ['contextlevel' => CONTEXT_COURSE, 'userid' => $userid, 'approvedby' => $userid]
+        );
+        // A student's captions mark is in the student's context, also for the teacher who set it.
+        $contextlist->add_from_sql(
+            "SELECT ctx.id
+               FROM {local_darimaa_access} a
+               JOIN {context} ctx ON ctx.instanceid = a.userid AND ctx.contextlevel = :contextlevel
+              WHERE a.userid = :userid OR a.setby = :setby",
+            ['contextlevel' => CONTEXT_USER, 'userid' => $userid, 'setby' => $userid]
+        );
         if (self::is_admissions_staff($userid)) {
             $contextlist->add_system_context();
         }
@@ -206,6 +253,13 @@ class provider implements
                 'SELECT userid FROM {local_darimaa_qbatch} WHERE courseid = :courseid',
                 ['courseid' => $context->instanceid]
             );
+            foreach (['userid', 'approvedby'] as $field) {
+                $userlist->add_from_sql(
+                    $field,
+                    "SELECT $field FROM {local_darimaa_caption} WHERE courseid = :courseid AND $field <> 0",
+                    ['courseid' => $context->instanceid]
+                );
+            }
             return;
         }
         if (!$context instanceof \core\context\user) {
@@ -216,6 +270,13 @@ class provider implements
             'SELECT userid FROM {local_darimaa_links} WHERE userid = :userid',
             ['userid' => $context->instanceid]
         );
+        foreach (['userid', 'setby'] as $field) {
+            $userlist->add_from_sql(
+                $field,
+                "SELECT $field FROM {local_darimaa_access} WHERE userid = :userid AND $field <> 0",
+                ['userid' => $context->instanceid]
+            );
+        }
     }
 
     /**
@@ -230,13 +291,18 @@ class provider implements
         foreach ($contextlist->get_contexts() as $context) {
             if ($context instanceof \core\context\course) {
                 self::export_question_drafts($context, $userid);
+                self::export_captions($context, $userid);
                 continue;
             }
             if ($context instanceof \core\context\system) {
                 self::export_admissions_work($context, $userid);
                 continue;
             }
-            if (!$context instanceof \core\context\user || (int) $context->instanceid !== $userid) {
+            if (!$context instanceof \core\context\user) {
+                continue;
+            }
+            self::export_captions_mark($context, $userid);
+            if ((int) $context->instanceid !== $userid) {
                 continue;
             }
 
@@ -268,9 +334,13 @@ class provider implements
 
         if ($context instanceof \core\context\user) {
             $DB->delete_records('local_darimaa_links', ['userid' => $context->instanceid]);
+            $DB->delete_records('local_darimaa_access', ['userid' => $context->instanceid]);
         }
         if ($context instanceof \core\context\course) {
             self::delete_batches('courseid = :courseid', ['courseid' => $context->instanceid]);
+            // The captions belong to the course and stay, without the teachers.
+            $DB->set_field('local_darimaa_caption', 'userid', 0, ['courseid' => $context->instanceid]);
+            $DB->set_field('local_darimaa_caption', 'approvedby', 0, ['courseid' => $context->instanceid]);
         }
         if ($context instanceof \core\context\system) {
             // The applicants are not users: their records stay, without the staff members.
@@ -291,12 +361,18 @@ class provider implements
         foreach ($contextlist->get_contexts() as $context) {
             if ($context instanceof \core\context\user && (int) $context->instanceid === $userid) {
                 $DB->delete_records('local_darimaa_links', ['userid' => $userid]);
+                $DB->delete_records('local_darimaa_access', ['userid' => $userid]);
+            }
+            if ($context instanceof \core\context\user) {
+                // The mark of another student stays, without the teacher who set it.
+                $DB->set_field('local_darimaa_access', 'setby', 0, ['userid' => $context->instanceid, 'setby' => $userid]);
             }
             if ($context instanceof \core\context\course) {
                 self::delete_batches(
                     'courseid = :courseid AND userid = :userid',
                     ['courseid' => $context->instanceid, 'userid' => $userid]
                 );
+                caption_jobs::forget_users([$userid], (int) $context->instanceid);
             }
             if ($context instanceof \core\context\system) {
                 self::forget_admissions_staff([$userid]);
@@ -315,10 +391,22 @@ class provider implements
         $context = $userlist->get_context();
         if ($context instanceof \core\context\user && in_array((int) $context->instanceid, $userlist->get_userids())) {
             $DB->delete_records('local_darimaa_links', ['userid' => $context->instanceid]);
+            $DB->delete_records('local_darimaa_access', ['userid' => $context->instanceid]);
+        }
+        if ($context instanceof \core\context\user && $userlist->get_userids()) {
+            [$insql, $params] = $DB->get_in_or_equal($userlist->get_userids(), SQL_PARAMS_NAMED);
+            $DB->set_field_select(
+                'local_darimaa_access',
+                'setby',
+                0,
+                "userid = :userid AND setby $insql",
+                $params + ['userid' => $context->instanceid]
+            );
         }
         if ($context instanceof \core\context\course && $userlist->get_userids()) {
             [$insql, $params] = $DB->get_in_or_equal($userlist->get_userids(), SQL_PARAMS_NAMED);
             self::delete_batches("courseid = :courseid AND userid $insql", $params + ['courseid' => $context->instanceid]);
+            caption_jobs::forget_users($userlist->get_userids(), (int) $context->instanceid);
         }
         if ($context instanceof \core\context\system && $userlist->get_userids()) {
             self::forget_admissions_staff($userlist->get_userids());
@@ -426,6 +514,69 @@ class provider implements
                 ]
             );
         }
+    }
+
+    /**
+     * Exports the captions a teacher asked for or published in a course: which videos, not the text,
+     * which is the content of the course.
+     *
+     * @param \core\context\course $context The course context.
+     * @param int $userid The teacher.
+     */
+    private static function export_captions(\core\context\course $context, int $userid): void {
+        global $DB;
+
+        $captions = $DB->get_records_select(
+            'local_darimaa_caption',
+            'courseid = :courseid AND (userid = :userid OR approvedby = :approvedby)',
+            ['courseid' => $context->instanceid, 'userid' => $userid, 'approvedby' => $userid],
+            'id'
+        );
+        $rows = [];
+        foreach ($captions as $caption) {
+            $rows[] = (object) [
+                'filename' => $caption->filename,
+                'language' => $caption->language,
+                'status' => $caption->status,
+                'askedbyyou' => transform::yesno((int) $caption->userid === $userid),
+                'publishedbyyou' => transform::yesno((int) $caption->approvedby === $userid),
+                'timecreated' => transform::datetime($caption->timecreated),
+                'timeapproved' => $caption->timeapproved ? transform::datetime($caption->timeapproved) : '',
+            ];
+        }
+        if ($rows) {
+            writer::with_context($context)->export_data(
+                [get_string('privacy:captions', 'local_darimaa')],
+                (object) ['captions' => $rows]
+            );
+        }
+    }
+
+    /**
+     * Exports the captions mark of a student: to the student, or to the teacher who set it.
+     *
+     * @param \core\context\user $context The student's context.
+     * @param int $userid The user whose data is exported.
+     */
+    private static function export_captions_mark(\core\context\user $context, int $userid): void {
+        global $DB;
+
+        $mark = $DB->get_record('local_darimaa_access', ['userid' => $context->instanceid]);
+        if (!$mark) {
+            return;
+        }
+        $own = (int) $mark->userid === $userid;
+        if (!$own && (int) $mark->setby !== $userid) {
+            return;
+        }
+        writer::with_context($context)->export_data(
+            [get_string('privacy:captionsmark', 'local_darimaa')],
+            (object) [
+                'captions' => transform::yesno(!empty($mark->captions)),
+                'setbyyou' => transform::yesno((int) $mark->setby === $userid),
+                'timemodified' => transform::datetime($mark->timemodified),
+            ]
+        );
     }
 
     /**

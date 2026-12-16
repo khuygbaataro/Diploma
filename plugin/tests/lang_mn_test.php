@@ -19,7 +19,7 @@ namespace local_darimaa;
 use PHPUnit\Framework\Attributes\CoversNothing;
 
 /**
- * Checks that the Mongolian strings of the admission follow the English ones.
+ * Checks that the Mongolian strings of the admission and the captions follow the English ones.
  *
  * @package    local_darimaa
  * @category   test
@@ -42,6 +42,10 @@ final class lang_mn_test extends \basic_testcase {
         '/^sis_/',
         '/^darimaa:syncsis$/',
         '/^eventsissynced$/',
+        '/^captions/',
+        '/^darimaa:managecaptions$/',
+        '/^privacy:captions/',
+        '/^privacy:metadata:(caption|access|transcription)/',
     ];
 
     /**

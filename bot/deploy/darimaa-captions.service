@@ -1,0 +1,19 @@
+[Unit]
+Description=Teacher & Student Assistant: captions of lecture videos
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=darimaa
+Group=darimaa
+WorkingDirectory=/opt/darimaa-bot
+EnvironmentFile=/opt/darimaa-bot/.env
+ExecStart=/opt/darimaa-bot/venv/bin/python -m darimaa_bot.captions
+# A long lecture takes a while: downloading, cutting the sound and turning it into text.
+TimeoutStartSec=4h
+Nice=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes

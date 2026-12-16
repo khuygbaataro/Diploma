@@ -1,0 +1,10 @@
+[Unit]
+Description=Look for lecture videos to caption every two minutes
+
+[Timer]
+OnBootSec=2min
+# Two minutes after the last run ended, so two runs never overlap.
+OnUnitInactiveSec=2min
+
+[Install]
+WantedBy=timers.target

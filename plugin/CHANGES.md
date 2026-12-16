@@ -1,5 +1,21 @@
 # Changes
 
+## 0.14.0 (2026-12-16)
+
+Captions of lecture videos, for students who are deaf or hard of hearing.
+
+- New page *Captions of lecture videos* in the course menu: the videos and sound recordings of the
+  File and Folder activities, the state of their captions, and *Make captions*.
+- The assistant server makes the captions from the speech with an AI service, through the new web
+  service functions `local_darimaa_get_caption_jobs` and `local_darimaa_save_caption`. The bot's
+  service may now download files, only the videos of caption jobs.
+- The teacher checks, corrects and publishes the draft; students see nothing before. Published
+  captions can be corrected, downloaded as WebVTT or taken back.
+- New page *Students who need captions*: the teacher marks students. Only marked students see the
+  captions: the spoken line under the video in large letters and the whole text.
+- New capability `local/darimaa:managecaptions` (editing teacher, manager), new tables
+  `local_darimaa_caption` and `local_darimaa_access`, covered by the privacy provider.
+
 ## 0.13.0 (2026-12-11)
 
 Courses from the student information system, named and filed as students know them.

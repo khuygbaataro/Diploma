@@ -49,6 +49,11 @@ plugin's web service functions. The technical name of the plugin is `local_darim
   admissions staff with statuses, the chance of enrolment, a timeline of notes and calls, and
   email templates sent with one click. Applicants are not Moodle users; no account is created.
   See [Admissions](#admissions).
+- **Captions of lecture videos** (0.14): for students who are deaf or hard of hearing. The teacher
+  asks for captions of a video in a File or Folder activity; the assistant server turns its speech
+  into text with an AI service and sends a draft. The teacher corrects and publishes it. Students a
+  teacher marked as needing captions see the spoken line in large letters under the video, and the
+  whole text. See [Captions of lecture videos](#captions-of-lecture-videos).
 - **Reports for teachers** (0.3): three read-only web service functions for the bot. A linked
   teacher can get their courses and quizzes, the inactive students of a course, and the results of
   a quiz by topic. They send no messages and change nothing in Moodle. See
@@ -74,6 +79,7 @@ plugin's web service functions. The technical name of the plugin is `local_darim
 | `local/darimaa:botaccess` | None | Only for the assistant bot's service account |
 | `local/darimaa:manageadmissions` | Manager | Work with admission applicants and email templates |
 | `local/darimaa:syncsis` | Manager | Set up the courses of a semester from the student information system |
+| `local/darimaa:managecaptions` | Teacher, Manager | Make and publish captions of lecture videos, mark the students who need them |
 
 ## Settings
 
@@ -127,9 +133,9 @@ the bot's settings. Running it again reuses what exists; `--newtoken` replaces t
 
 ## Web service functions
 
-The service "Darimaa bot" (`local_darimaa_bot`) has fourteen functions. All of them need the bot's
-token and the capability `local/darimaa:botaccess`, and all take `channel` (for example
-`messenger`) and `externalid` (the account id the chat app gave the user). Permissions are always
+The service "Darimaa bot" (`local_darimaa_bot`) has sixteen functions. All of them need the bot's
+token and the capability `local/darimaa:botaccess`. All but the two captions functions take
+`channel` (for example `messenger`) and `externalid` (the account id the chat app gave the user). Permissions are always
 checked for the Moodle user linked to that chat account, never for the bot's own account. When
 the chat account is not linked, the reply has `linked: false` and no data.
 
@@ -149,6 +155,8 @@ the chat account is not linked, the reply has `linked: false` and no data.
 | `local_darimaa_send_message` | write | (0.6) A Moodle chat message from the teacher to one student, after the teacher confirms in the chat |
 | `local_darimaa_preview_enrolment` | read | (0.10) Who of a list of student codes would be enrolled in a course |
 | `local_darimaa_enrol_students` | write | (0.10) Enrols them after the teacher confirmed the preview, only if the number is unchanged |
+| `local_darimaa_get_caption_jobs` | write | (0.14) Takes the next videos to caption, each with a download address |
+| `local_darimaa_save_caption` | write | (0.14) Saves the captions of a video as a draft for the teacher, or why they failed |
 
 The examples below use placeholders: put your own site address in place of `moodle.example.com`,
 the bot's token in place of `BOT-TOKEN`, and a linked teacher's chat account id in place of
@@ -290,6 +298,11 @@ curl -s https://moodle.example.com/webservice/rest/server.php   -d wstoken=BOT-T
   access to each quiz are respected as on the page.
 
 ## Privacy
+
+Captions (0.14): the plugin stores the captions of lecture videos with the teachers who asked for and
+published them (`local_darimaa_caption`), and which students a teacher marked as needing captions,
+with the teacher (`local_darimaa_access`). To make captions, the assistant server downloads the video
+and sends its sound to an AI service; nothing about students is sent, but the voices in the video are.
 
 The plugin stores which chat app account belongs to which user (`local_darimaa_links`). Users can
 disconnect at any time, and the privacy API exports and deletes these records.
@@ -461,6 +474,35 @@ Checking again later adds only what is new, for example a student who joined a c
 ever unenrolled or deleted, and no account is created. Moodle sends only the token to the SIS, no
 personal data. The names it gets back are shown on the preview and kept only in the courses and
 groups it creates; the event `sis_synced` carries the semester code and the numbers.
+
+## Captions of lecture videos
+
+Captions help students who are deaf or hard of hearing follow a recorded lecture.
+
+1. A teacher (`local/darimaa:managecaptions`) opens *Captions of lecture videos* in the course menu.
+   It lists the videos and sound recordings (mp4, m4v, mov, webm, ogv, mp3, m4a, wav, ogg, oga) of
+   the File and Folder activities. The teacher picks the language spoken and presses *Make captions*.
+2. The captions worker of the assistant server (`python -m darimaa_bot.captions`, run every two
+   minutes by a systemd timer) takes the job with `local_darimaa_get_caption_jobs`, downloads the
+   video through `webservice/pluginfile.php` with the bot's token, cuts its sound into ten-minute
+   pieces with ffmpeg and sends them to the OpenAI speech-to-text API. It sends the captions back with
+   `local_darimaa_save_caption`. The plugin stores no AI key: Moodle's AI subsystem has no
+   speech-to-text action, so this runs on the assistant server with its own key.
+3. The captions are a **draft**. The teacher watches the video with the captions under it, corrects
+   the text (written as WebVTT: a time line and the text) and publishes it. Nothing is shown to
+   students before that. Published captions can be corrected, downloaded as a `.vtt` file, or taken
+   back to a draft.
+4. On *Students who need captions* the teacher marks the students who are shown captions. Only the
+   mark is kept, never a reason. A student does not mark themselves.
+5. A marked student who opens the File activity sees, under Moodle's player, the line being spoken in
+   large letters and a button for the whole text, where a click on a time plays from there. A Folder
+   activity, and every File activity too, gets links to watch its videos with captions on
+   `local/darimaa/watch.php`.
+
+The bot's service may download files only for this: `local_darimaa_pluginfile()` gives the bot the
+video of a job it is working on, nothing else. Captions belong to one version of a video; when the file
+is replaced they are no longer shown and can be made again. A job the server took but did not answer
+within three hours is given out again, at most three times.
 
 ## Third-party code
 

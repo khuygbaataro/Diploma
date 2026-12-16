@@ -50,13 +50,16 @@ final class services_test extends \advanced_testcase {
         $service = reset($installed);
         $this->assertSame('Darimaa bot', $service->name);
         $this->assertSame('local_darimaa_bot', $service->shortname);
+        // The assistant server downloads lecture videos to make captions of them.
+        $this->assertEquals(1, $service->downloadfiles);
+        $this->assertEquals(0, $service->uploadfiles);
     }
 
     /**
-     * The service offers fourteen functions, all only for the bot. Reports, the student search and the enrolment preview are
+     * The service offers sixteen functions, all only for the bot. Reports, the student search and the enrolment preview are
      * read-only.
      */
-    public function test_service_has_fourteen_functions(): void {
+    public function test_service_has_sixteen_functions(): void {
         global $DB;
 
         $functions = [];
@@ -78,8 +81,10 @@ final class services_test extends \advanced_testcase {
             'local_darimaa_send_message' => 'write',
             'local_darimaa_preview_enrolment' => 'read',
             'local_darimaa_enrol_students' => 'write',
+            'local_darimaa_get_caption_jobs' => 'write',
+            'local_darimaa_save_caption' => 'write',
         ];
-        $this->assertCount(14, $services['Darimaa bot']['functions']);
+        $this->assertCount(16, $services['Darimaa bot']['functions']);
         $this->assertSame(array_keys($expected), $services['Darimaa bot']['functions']);
         $this->assertSame($expected, array_map(static fn(array $function): string => $function['type'], $functions));
         foreach ($functions as $name => $function) {
@@ -87,7 +92,7 @@ final class services_test extends \advanced_testcase {
             $this->assertTrue(class_exists($function['classname']), $name);
         }
 
-        // Moodle installed all fourteen and put them in the service.
+        // Moodle installed all sixteen and put them in the service.
         $service = $DB->get_record('external_services', ['shortname' => 'local_darimaa_bot'], '*', MUST_EXIST);
         $inservice = $DB->get_fieldset_select(
             'external_services_functions',
@@ -96,6 +101,6 @@ final class services_test extends \advanced_testcase {
             ['serviceid' => $service->id]
         );
         $this->assertEqualsCanonicalizing(array_keys($expected), $inservice);
-        $this->assertSame(14, $DB->count_records('external_functions', ['component' => 'local_darimaa']));
+        $this->assertSame(16, $DB->count_records('external_functions', ['component' => 'local_darimaa']));
     }
 }

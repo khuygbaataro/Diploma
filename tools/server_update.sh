@@ -18,6 +18,7 @@ SIS_DIR="${DARIMAA_SIS_DIR:-/opt/darimaa-sis}"
 SIS_SERVICE="${DARIMAA_SIS_SERVICE:-darimaa-sis}"
 MOODLE_DIR="${MOODLE_DIR:-/var/www/moodle}"
 WEB_USER="${MOODLE_WEB_USER:-www-data}"
+SYSTEMD_DIR="${DARIMAA_SYSTEMD_DIR:-/etc/systemd/system}"
 
 say() { printf '\n== %s\n' "$*"; }
 
@@ -63,6 +64,15 @@ rsync -a --delete \
 "$BOT_DIR/venv/bin/pip" install --quiet -r "$BOT_DIR/requirements.txt"
 chown -R "$BOT_USER:$BOT_USER" "$BOT_DIR"
 systemctl restart "$BOT_SERVICE"
+
+# The captions worker runs from a systemd timer; its unit files come with the bot.
+if [ -f "$BOT_DIR/deploy/darimaa-captions.timer" ]; then
+    say "Installing the captions timer"
+    cp "$BOT_DIR/deploy/darimaa-captions.service" "$BOT_DIR/deploy/darimaa-captions.timer" "$SYSTEMD_DIR/"
+    systemctl daemon-reload
+    systemctl enable --now darimaa-captions.timer
+    command -v ffmpeg >/dev/null || echo "Captions need ffmpeg: sudo apt install -y ffmpeg" >&2
+fi
 
 # The demo student information system is optional: updated only where its environment exists.
 if [ -x "$SIS_DIR/venv/bin/pip" ]; then

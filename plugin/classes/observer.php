@@ -16,6 +16,8 @@
 
 namespace local_darimaa;
 
+use local_darimaa\local\caption_access;
+use local_darimaa\local\caption_jobs;
 use local_darimaa\local\link_manager;
 
 /**
@@ -27,11 +29,32 @@ use local_darimaa\local\link_manager;
  */
 class observer {
     /**
-     * Removes the chat app links and codes of a user who was deleted.
+     * Removes the chat app links and codes of a user who was deleted, their captions mark, and their
+     * name on captions and on the marks they set.
      *
      * @param \core\event\user_deleted $event The event.
      */
     public static function user_deleted(\core\event\user_deleted $event): void {
         link_manager::unlink_all((int) $event->objectid);
+        caption_access::forget_user((int) $event->objectid);
+        caption_jobs::forget_users([(int) $event->objectid]);
+    }
+
+    /**
+     * Deletes the captions of the videos of a deleted activity.
+     *
+     * @param \core\event\course_module_deleted $event The event.
+     */
+    public static function course_module_deleted(\core\event\course_module_deleted $event): void {
+        caption_jobs::delete_for_cm((int) $event->objectid);
+    }
+
+    /**
+     * Deletes the captions of the videos of a deleted course.
+     *
+     * @param \core\event\course_deleted $event The event.
+     */
+    public static function course_deleted(\core\event\course_deleted $event): void {
+        caption_jobs::delete_for_course((int) $event->objectid);
     }
 }
