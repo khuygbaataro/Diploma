@@ -151,6 +151,22 @@ def test_a_refused_language_is_replaced_by_a_description(model):
     assert len(json.loads(servers.saved[0]["cues"])) == 2
 
 
+def test_any_bad_request_is_tried_without_the_language(caplog):
+    unclear = httpx.Response(400, json={"error": {"type": "invalid_request_error", "message": "Bad language"}})
+    servers = FakeServers([job()], refusals=[unclear])
+    run_worker(servers)
+    assert "languages[]" not in fields(servers.transcriptions[1])
+    assert servers.saved[0]["error"] == ""
+    assert "400 invalid_request_error Bad language" in caplog.text
+
+
+def test_a_bad_request_without_the_language_fails():
+    servers = FakeServers([job()], refusals=[httpx.Response(400), httpx.Response(400)])
+    run_worker(servers)
+    assert len(servers.transcriptions) == 2
+    assert servers.saved[0]["error"] == "aifailed"
+
+
 def test_a_description_given_back_is_not_a_caption():
     echo = httpx.Response(200, json={"text": captions.PROMPTS["mn"]})
     refused = httpx.Response(400, json={"error": {"code": "unsupported_language"}})
@@ -266,6 +282,9 @@ def test_real_ffmpeg_cuts_the_sound_at_the_pauses(tmp_path):
         pytest.approx((0.0, 2.15), abs=0.1), pytest.approx((3.85, 5.0), abs=0.1)]
     assert [tools.duration(path) for path, _, _ in pieces] == pytest.approx([2.15, 1.15], abs=0.1)
     assert sorted(folder.iterdir()) == [path for path, _, _ in pieces]
+    # The quiet sound was made louder.
+    assert tools.volume(video)[1] < -40
+    assert tools.volume(pieces[0][0])[1] > tools.volume(video)[1] + 20
 
     broken = tmp_path / "broken.mp4"
     broken.write_bytes(b"not a video")

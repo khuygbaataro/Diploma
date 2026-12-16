@@ -38,6 +38,8 @@ PAUSE_SECONDS = 0.35  # a silence at least this long is a pause, where the sound
 LONG_PAUSE_SECONDS = 1.5  # after a pause this long a new piece always starts
 PIECE_MARGIN = 0.15  # sound kept around the speech of a piece, so that no word loses its edge
 CAPTION_CHARS = 84  # the longest caption: two lines of text
+PEAK_DB = -3.0  # quiet recordings are made louder, up to this peak
+MAX_GAIN_DB = 30.0
 PARALLEL_REQUESTS = 4
 ATTEMPTS = 4  # how often a piece is sent when the AI service is busy
 RETRY_SECONDS = 2.0  # the first wait; each next one is twice as long
@@ -78,11 +80,15 @@ class AudioTools:
 
     def split(self, path: Path, folder: Path) -> list[tuple[Path, float, float]]:
         """Cuts the sound at its pauses into WAV pieces. Returns each piece with its start and end in seconds."""
-        sound = folder / "sound.wav"
+        original, sound = folder / "original.wav", folder / "sound.wav"
         self._run([
             self.ffmpeg, "-nostdin", "-v", "error", "-i", str(path),
-            "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(sound),
+            "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(original),
         ])
+        # A far or quiet microphone is hard for the model to hear.
+        gain = min(max(PEAK_DB - self.volume(original)[1], 0.0), MAX_GAIN_DB)
+        self._run([self.ffmpeg, "-nostdin", "-v", "error", "-i", str(original), "-af", f"volume={gain:.1f}dB", str(sound)])
+        original.unlink()
         result = []
         with wave.open(str(sound), "rb") as source:
             rate = source.getframerate()
@@ -97,11 +103,16 @@ class AudioTools:
         sound.unlink()
         return result
 
+    def volume(self, sound: Path) -> tuple[float, float]:
+        """The mean and the highest volume in dB."""
+        report = self._run([self.ffmpeg, "-nostdin", "-nostats", "-i", str(sound), "-af", "volumedetect", "-f", "null", "-"])
+        values = [re.search(name + r"_volume: (-?[\d.]+) dB", report.stderr) for name in ("mean", "max")]
+        mean, highest = [float(value.group(1)) if value else 0.0 for value in values]
+        return mean, highest
+
     def silences(self, sound: Path) -> list[tuple[float, float]]:
         """The pauses in the sound, measured against its own loudness, as microphones differ."""
-        report = self._run([self.ffmpeg, "-nostdin", "-nostats", "-i", str(sound), "-af", "volumedetect", "-f", "null", "-"])
-        mean = re.search(r"mean_volume: (-?[\d.]+) dB", report.stderr)
-        limit = min(max(float(mean.group(1)) - 12, -60.0), -25.0) if mean else -35.0
+        limit = min(max(self.volume(sound)[0] - 12, -60.0), -25.0)
         report = self._run([
             self.ffmpeg, "-nostdin", "-nostats", "-i", str(sound),
             "-af", f"silencedetect=noise={limit:.1f}dB:d={PAUSE_SECONDS}", "-f", "null", "-",
@@ -193,9 +204,11 @@ class Transcriber:
         sound = path.read_bytes()
         if language not in self.refused_languages:
             response = await self._post(path.name, sound, self._hint(language))
-            if not self._refused_language(response):
+            # The API does not always name the language as the reason, so any bad request is tried without it.
+            if response.status_code != 400:
                 return self._text(response, "")
-            log.warning("The model %s does not take the language %s: sending a description instead", self.model, language)
+            log.warning("The model %s does not take the language %s (%s): sending a description instead",
+                        self.model, language, self._details(response))
             self.refused_languages.add(language)
         prompt = PROMPTS.get(language, "")
         return self._text(await self._post(path.name, sound, {"prompt": prompt} if prompt else {}), prompt)
@@ -235,18 +248,16 @@ class Transcriber:
             return {}
         return error if isinstance(error, dict) else {}
 
-    def _refused_language(self, response: httpx.Response) -> bool:
+    def _details(self, response: httpx.Response) -> str:
+        """Why OpenAI refused, for the log."""
         error = self._error(response)
-        return response.status_code == 400 and (
-            error.get("code") == "unsupported_language" or str(error.get("param", "")).startswith("language")
-        )
+        # For a wrong key the message holds a part of the key, so it is kept for bad requests only.
+        names = ("code", "type", "param", "message") if response.status_code == 400 else ("code", "type", "param")
+        return " ".join([str(response.status_code), *(str(error[name])[:200] for name in names if error.get(name))])
 
     def _text(self, response: httpx.Response, prompt: str) -> str:
         if response.status_code >= 400:
-            # The message is left out: for a wrong key it holds a part of the key.
-            error = self._error(response)
-            details = " ".join(str(error[name]) for name in ("code", "type", "param") if error.get(name))
-            raise CaptionError("aifailed", f"OpenAI refused: {response.status_code} {details}".strip())
+            raise CaptionError("aifailed", f"OpenAI refused: {self._details(response)}")
         try:
             text = " ".join(str(response.json().get("text") or "").split())
         except (ValueError, AttributeError):
