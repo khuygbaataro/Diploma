@@ -484,8 +484,8 @@ Captions help students who are deaf or hard of hearing follow a recorded lecture
    the File and Folder activities. The teacher picks the language spoken and presses *Make captions*.
 2. The captions worker of the assistant server (`python -m darimaa_bot.captions`, run every two
    minutes by a systemd timer) takes the job with `local_darimaa_get_caption_jobs`, downloads the
-   video through `webservice/pluginfile.php` with the bot's token, cuts its sound into ten-minute
-   pieces with ffmpeg and sends them to the OpenAI speech-to-text API. It sends the captions back with
+   video through `webservice/pluginfile.php` with the bot's token, cuts its sound at the pauses
+   into pieces of at most 20 seconds with ffmpeg and sends them to the OpenAI speech-to-text API. It sends the captions back with
    `local_darimaa_save_caption`. The plugin stores no AI key: Moodle's AI subsystem has no
    speech-to-text action, so this runs on the assistant server with its own key.
 3. The captions are a **draft**. The teacher watches the video with the captions under it, corrects

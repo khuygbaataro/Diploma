@@ -45,7 +45,7 @@ class Settings:
     channel: str = "messenger"
     weak_topic_below: float = 60.0  # percent: a quiz topic below this counts as weak
     exam_points: float = 30.0  # points of the final exam, for the exam estimate
-    transcribe_model: str = "whisper-1"  # OpenAI speech-to-text model for captions; it must give times
+    transcribe_model: str = "gpt-transcribe"  # OpenAI speech-to-text model for captions
     caption_max_mb: float = 2000.0  # the largest video the captions worker downloads
     caption_max_hours: float = 4.0  # the longest video the captions worker turns into text
     ffmpeg: str = "ffmpeg"

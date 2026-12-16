@@ -5,9 +5,11 @@ Run it every few minutes (deploy/darimaa-captions.timer):
     python -m darimaa_bot.captions
 
 For each video a teacher asked captions for, the worker downloads the video into a temporary folder,
-cuts its sound into ten-minute pieces with ffmpeg, sends each piece to the OpenAI speech-to-text API
-and sends the captions back to Moodle. They are a draft: students see nothing until the teacher has
-checked and published them. Nothing about students is sent to the AI service, only the sound.
+cuts its sound at the pauses into pieces of at most 20 seconds with ffmpeg, sends each piece to the
+OpenAI speech-to-text API and sends the captions back to Moodle. The pieces are short because the
+model gives no times: a caption gets its time from the place of its piece in the video. The captions
+are a draft: students see nothing until the teacher has checked and published them. Nothing about
+students is sent to the AI service, only the sound.
 """
 
 from __future__ import annotations
@@ -15,8 +17,10 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import subprocess
 import tempfile
+import wave
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -28,11 +32,22 @@ from .moodle import MoodleClient, MoodleError
 
 log = logging.getLogger("darimaa_bot.captions")
 
-PIECE_SECONDS = 600  # ten minutes of mono 16 kHz sound at 32 kbit/s is about 2.4 MB, far below the API limit
 MAX_JOBS_PER_RUN = 5
-# Whisper writes text even for silence; OpenAI's own rule for spotting it.
-NO_SPEECH_ABOVE = 0.6
-LOW_CONFIDENCE_BELOW = -1.0
+PIECE_SECONDS = 20.0  # the longest piece: short enough for good times, long enough for a whole sentence
+PAUSE_SECONDS = 0.35  # a silence at least this long is a pause, where the sound may be cut
+LONG_PAUSE_SECONDS = 1.5  # after a pause this long a new piece always starts
+PIECE_MARGIN = 0.15  # sound kept around the speech of a piece, so that no word loses its edge
+CAPTION_CHARS = 84  # the longest caption: two lines of text
+PARALLEL_REQUESTS = 4
+ATTEMPTS = 4  # how often a piece is sent when the AI service is busy
+RETRY_SECONDS = 2.0  # the first wait; each next one is twice as long
+
+# Sent in place of the language when the model does not take its code.
+PROMPTS = {
+    "mn": "Их сургуулийн багшийн монгол хэлээр ярьсан лекц.",
+    "en": "A university lecture in English.",
+    "ru": "Университетская лекция на русском языке.",
+}
 
 
 class CaptionError(Exception):
@@ -61,23 +76,40 @@ class AudioTools:
             raise CaptionError("badfile", "no duration")
         return seconds
 
-    def split(self, path: Path, folder: Path, seconds: int = PIECE_SECONDS) -> list[tuple[Path, float]]:
-        """Cuts the sound into pieces of mono 16 kHz MP3. Returns each piece with the time it starts at."""
+    def split(self, path: Path, folder: Path) -> list[tuple[Path, float, float]]:
+        """Cuts the sound at its pauses into WAV pieces. Returns each piece with its start and end in seconds."""
+        sound = folder / "sound.wav"
         self._run([
             self.ffmpeg, "-nostdin", "-v", "error", "-i", str(path),
-            "-vn", "-ac", "1", "-ar", "16000", "-c:a", "libmp3lame", "-b:a", "32k",
-            "-f", "segment", "-segment_time", str(seconds), "-reset_timestamps", "1",
-            str(folder / "piece%04d.mp3"),
+            "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(sound),
         ])
-        pieces = sorted(folder.glob("piece*.mp3"))
-        if not pieces:
-            raise CaptionError("badfile", "no sound")
         result = []
-        start = 0.0
-        for piece in pieces:
-            result.append((piece, start))
-            start += self.duration(piece)
+        with wave.open(str(sound), "rb") as source:
+            rate = source.getframerate()
+            length = source.getnframes() / rate
+            for index, (start, end) in enumerate(plan_pieces(self.silences(sound), length)):
+                source.setpos(int(start * rate))
+                piece = folder / f"piece{index:04d}.wav"
+                with wave.open(str(piece), "wb") as target:
+                    target.setparams(source.getparams())
+                    target.writeframes(source.readframes(int((end - start) * rate)))
+                result.append((piece, start, end))
+        sound.unlink()
         return result
+
+    def silences(self, sound: Path) -> list[tuple[float, float]]:
+        """The pauses in the sound, measured against its own loudness, as microphones differ."""
+        report = self._run([self.ffmpeg, "-nostdin", "-nostats", "-i", str(sound), "-af", "volumedetect", "-f", "null", "-"])
+        mean = re.search(r"mean_volume: (-?[\d.]+) dB", report.stderr)
+        limit = min(max(float(mean.group(1)) - 12, -60.0), -25.0) if mean else -35.0
+        report = self._run([
+            self.ffmpeg, "-nostdin", "-nostats", "-i", str(sound),
+            "-af", f"silencedetect=noise={limit:.1f}dB:d={PAUSE_SECONDS}", "-f", "null", "-",
+        ])
+        starts = [max(0.0, float(value)) for value in re.findall(r"silence_start: (-?[\d.]+)", report.stderr)]
+        ends = [float(value) for value in re.findall(r"silence_end: (-?[\d.]+)", report.stderr)]
+        # A silence that lasts to the end of the sound may have no end in the report.
+        return list(zip(starts, ends + [float("inf")] * (len(starts) - len(ends))))
 
     @staticmethod
     def _run(command: list[str]) -> subprocess.CompletedProcess[str]:
@@ -90,58 +122,137 @@ class AudioTools:
         return result
 
 
+def plan_pieces(silences: list[tuple[float, float]], length: float) -> list[tuple[float, float]]:
+    """Where to cut the sound: pieces of speech of at most PIECE_SECONDS, without the long silences."""
+    speech = []
+    position = 0.0
+    for start, end in silences:
+        if start > position:
+            speech.append((position, min(start, length)))
+        position = max(position, end)
+    if position < length:
+        speech.append((position, length))
+
+    pieces: list[tuple[float, float]] = []
+    for start, end in speech:
+        if pieces and start - pieces[-1][1] < LONG_PAUSE_SECONDS and end - pieces[-1][0] <= PIECE_SECONDS:
+            pieces[-1] = (pieces[-1][0], end)
+            continue
+        # Speech without a pause for too long is cut anyway.
+        while end - start > PIECE_SECONDS:
+            pieces.append((start, start + PIECE_SECONDS))
+            start += PIECE_SECONDS
+        pieces.append((start, end))
+
+    result = []
+    for index, (start, end) in enumerate(pieces):
+        if end - start < 0.2:
+            continue  # a click, not a word
+        # The margin goes at most to the middle of the pause, so that no sound is in two pieces.
+        before = pieces[index - 1][1] if index else 0.0
+        after = pieces[index + 1][0] if index + 1 < len(pieces) else length
+        result.append((
+            max(start - PIECE_MARGIN, (before + start) / 2 if index else 0.0),
+            min(end + PIECE_MARGIN, (end + after) / 2 if index + 1 < len(pieces) else length),
+        ))
+    return result
+
+
+def make_cues(text: str, start: float, end: float) -> list[dict[str, Any]]:
+    """Cuts the text of a piece into captions of at most two lines. Each gets time by its length."""
+    words = text.split()
+    parts: list[str] = []
+    for index, word in enumerate(words):
+        sentence_ended = bool(parts) and parts[-1].endswith((".", "?", "!", "…")) and len(parts[-1]) >= CAPTION_CHARS // 3
+        if index and not sentence_ended and len(parts[-1]) + 1 + len(word) <= CAPTION_CHARS:
+            parts[-1] += " " + word
+        else:
+            parts.append(word)
+    total = sum(len(part) for part in parts)
+    cues = []
+    done = 0
+    for part in parts:
+        begin = start + (end - start) * done / total
+        done += len(part)
+        cues.append({"start": round(begin, 3), "end": round(start + (end - start) * done / total, 3), "text": part})
+    return cues
+
+
 class Transcriber:
-    """Calls the OpenAI speech-to-text API, asking for the times of each piece of text."""
+    """Calls the OpenAI speech-to-text API."""
 
     def __init__(self, api_url: str, api_key: str, model: str, http: httpx.AsyncClient) -> None:
         self.endpoint = f"{api_url.rstrip('/')}/audio/transcriptions"
         self.api_key = api_key
         self.model = model
         self.http = http
+        self.refused_languages: set[str] = set()
 
-    async def transcribe(self, path: Path, language: str) -> list[dict[str, Any]]:
-        """The captions of one sound file: start and end in seconds from its beginning, and the text."""
-        data = {
-            "model": self.model,
-            "language": language,
-            "response_format": "verbose_json",
-            "timestamp_granularities[]": "segment",
-        }
-        try:
-            response = await self.http.post(
-                self.endpoint,
-                headers={"Authorization": f"Bearer {self.api_key}"},
-                data=data,
-                files={"file": (path.name, path.read_bytes(), "audio/mpeg")},
-                timeout=600,
-            )
-        except httpx.HTTPError as error:
-            raise CaptionError("aifailed", f"OpenAI could not be reached: {type(error).__name__}") from None
-        try:
-            body = response.json()
-        except ValueError:
-            body = {}
-        if response.status_code >= 400 or not isinstance(body, dict):
-            error = body.get("error") if isinstance(body, dict) else None
-            code = error.get("code") if isinstance(error, dict) else None
-            raise CaptionError("aifailed", f"OpenAI refused: {response.status_code} {code or ''}".strip())
+    async def transcribe(self, path: Path, language: str) -> str:
+        """The text of one sound file, empty when nothing is said."""
+        sound = path.read_bytes()
+        if language not in self.refused_languages:
+            response = await self._post(path.name, sound, self._hint(language))
+            if not self._refused_language(response):
+                return self._text(response, "")
+            log.warning("The model %s does not take the language %s: sending a description instead", self.model, language)
+            self.refused_languages.add(language)
+        prompt = PROMPTS.get(language, "")
+        return self._text(await self._post(path.name, sound, {"prompt": prompt} if prompt else {}), prompt)
 
-        cues = []
-        for segment in body.get("segments") or []:
-            if not isinstance(segment, dict):
-                continue
-            text = " ".join(str(segment.get("text", "")).split())
-            silent = (
-                float(segment.get("no_speech_prob", 0)) > NO_SPEECH_ABOVE
-                and float(segment.get("avg_logprob", 0)) < LOW_CONFIDENCE_BELOW
-            )
+    def _hint(self, language: str) -> dict[str, str]:
+        """The older models take one language, gpt-transcribe a list."""
+        older = self.model.startswith(("whisper", "gpt-4o"))
+        return {"language" if older else "languages[]": language}
+
+    async def _post(self, name: str, sound: bytes, fields: dict[str, str]) -> httpx.Response:
+        """Sends the sound; waits and sends it again when the service is busy or cannot be reached."""
+        problem = ""
+        for attempt in range(ATTEMPTS):
+            if attempt:
+                await asyncio.sleep(RETRY_SECONDS * 2 ** (attempt - 1))
             try:
-                start, end = float(segment["start"]), float(segment["end"])
-            except (KeyError, TypeError, ValueError):
+                response = await self.http.post(
+                    self.endpoint,
+                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    data={"model": self.model, "response_format": "json", **fields},
+                    files={"file": (name, sound, "audio/wav")},
+                    timeout=120,
+                )
+            except httpx.HTTPError as error:
+                problem = f"OpenAI could not be reached: {type(error).__name__}"
                 continue
-            if text and not silent and end > start >= 0:
-                cues.append({"start": start, "end": end, "text": text})
-        return cues
+            if response.status_code < 429 or self._error(response).get("code") == "insufficient_quota":
+                return response
+            problem = f"OpenAI is busy: {response.status_code}"
+        raise CaptionError("aifailed", problem)
+
+    @staticmethod
+    def _error(response: httpx.Response) -> dict[str, Any]:
+        try:
+            error = response.json().get("error")
+        except (ValueError, AttributeError):
+            return {}
+        return error if isinstance(error, dict) else {}
+
+    def _refused_language(self, response: httpx.Response) -> bool:
+        error = self._error(response)
+        return response.status_code == 400 and (
+            error.get("code") == "unsupported_language" or str(error.get("param", "")).startswith("language")
+        )
+
+    def _text(self, response: httpx.Response, prompt: str) -> str:
+        if response.status_code >= 400:
+            # The message is left out: for a wrong key it holds a part of the key.
+            error = self._error(response)
+            details = " ".join(str(error[name]) for name in ("code", "type", "param") if error.get(name))
+            raise CaptionError("aifailed", f"OpenAI refused: {response.status_code} {details}".strip())
+        try:
+            text = " ".join(str(response.json().get("text") or "").split())
+        except (ValueError, AttributeError):
+            raise CaptionError("aifailed", "OpenAI sent no JSON") from None
+        # For a piece without words a model may give the description back.
+        return "" if prompt and text.strip(" .") == prompt.strip(" .") else text
 
 
 @dataclass
@@ -199,14 +310,20 @@ class Worker:
             video.unlink()
 
             language = str(job.get("language") or "mn")
-            cues: list[dict[str, Any]] = []
-            for piece, start in pieces:
-                for cue in await self.transcriber.transcribe(piece, language):
-                    cues.append({
-                        "start": round(start + cue["start"], 3),
-                        "end": round(min(start + cue["end"], duration), 3),
-                        "text": cue["text"],
-                    })
+            if not pieces:
+                return []
+            # The first piece goes alone: it shows whether the model takes the language.
+            texts = [await self.transcriber.transcribe(pieces[0][0], language)]
+            limit = asyncio.Semaphore(PARALLEL_REQUESTS)
+
+            async def transcribe(path: Path) -> str:
+                async with limit:
+                    return await self.transcriber.transcribe(path, language)
+
+            texts += await asyncio.gather(*(transcribe(path) for path, _, _ in pieces[1:]))
+            cues = []
+            for (_, start, end), text in zip(pieces, texts):
+                cues += make_cues(text, start, min(end, duration))
             return [cue for cue in cues if cue["end"] > cue["start"]]
 
     async def download(self, url: str, target: Path) -> None:
