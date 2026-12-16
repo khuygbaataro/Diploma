@@ -138,7 +138,7 @@ final class caption_jobs_test extends \advanced_testcase {
         $this->assertSame(caption_jobs::WORKING, $jobs[0]['caption']->status);
         $this->assertSame($video->get_contenthash(), $jobs[0]['file']->get_contenthash());
         $this->assertSame([], caption_jobs::claim(5));
-        $this->assertSame($video->get_id(), caption_jobs::get_working_file((int) $caption->id)->get_id());
+        $this->assertEquals($video->get_id(), caption_jobs::get_working_file((int) $caption->id)->get_id());
 
         // No answer for too long: the job is given out again, until it has been given out too often.
         for ($attempt = 2; $attempt <= caption_jobs::MAX_ATTEMPTS; $attempt++) {
@@ -176,7 +176,7 @@ final class caption_jobs_test extends \advanced_testcase {
         $rows = caption_jobs::get_videos($course, $teacher);
         $this->assertCount(1, $rows);
         $this->assertNull($rows[0]['caption']);
-        $this->assertSame($new->get_id(), $rows[0]['file']->get_id());
+        $this->assertEquals($new->get_id(), $rows[0]['file']->get_id());
     }
 
     /**

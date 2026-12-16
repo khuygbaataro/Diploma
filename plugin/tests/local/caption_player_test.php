@@ -65,6 +65,7 @@ final class caption_player_test extends \advanced_testcase {
         caption_jobs::save_result((int) $job['caption']->id, [['s' => 0, 'e' => 1000, 't' => 'Сайн байна уу']], '');
         $caption = $DB->get_record(caption_jobs::TABLE, ['id' => $job['caption']->id]);
         caption_jobs::approve($caption, (int) $teacher->id);
+        $caption = $DB->get_record(caption_jobs::TABLE, ['id' => $caption->id]);
         caption_access::save(\core\context\course::instance($course->id), [$marked->id => true], (int) $teacher->id);
         return [$course, $resource, $marked, $unmarked, $caption];
     }
